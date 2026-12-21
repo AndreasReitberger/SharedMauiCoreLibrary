@@ -8,14 +8,16 @@ namespace AndreasReitberger.Shared.Core.Converters
         {
             if (value is SolidColorBrush color)
             {
-                return color.Color.ToHex();
+                return color.Color.ToArgbHex();
             }
             return string.Empty;
         }
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            throw new NotImplementedException();
+            return value is string hex && !string.IsNullOrWhiteSpace(hex)
+                ? new SolidColorBrush(Color.FromArgb(hex))
+                : null;
         }
     }
 }

@@ -26,17 +26,17 @@
             await imageStream.CopyToAsync(memory);
             return memory.ToArray();
         }
-        public static Task<byte[]> ToArrayAsync(string imagePath) => ToArrayAsync(GetImageStream(imagePath));
+        public static Task<byte[]> ToArrayAsync(string imagePath) => File.ReadAllBytesAsync(imagePath);
         public static FileStream GetImageStream(string filePath) => File.OpenRead(filePath);
         public static Task<FileStream> GetImageStreamAsync(string filePath) => Task.Run(() => File.OpenRead(filePath));
-        public static async Task<ImageSource?> LoadImageFromStream(string filePath)
+        public static Task<ImageSource?> LoadImageFromStream(string filePath)
         {
-            if (File.Exists(filePath))
-            {
-                using FileStream imageStream = await GetImageStreamAsync(filePath).ConfigureAwait(false);
-                return ImageSource.FromStream(() => imageStream);
-            }
-            else return null;
+            string fullPath = Path.GetFullPath(filePath);
+            if (!File.Exists(fullPath))
+                return Task.FromResult<ImageSource?>(null);
+
+            ImageSource imageSource = ImageSource.FromStream(() => File.OpenRead(fullPath));
+            return Task.FromResult<ImageSource?>(imageSource);
         }
         #endregion
     }

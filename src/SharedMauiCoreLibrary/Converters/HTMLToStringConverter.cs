@@ -20,7 +20,7 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            throw new NotImplementedException();
+            throw new NotSupportedException("Stripped text cannot be uniquely converted back to its original HTML.");
         }
     }
 }

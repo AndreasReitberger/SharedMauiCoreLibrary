@@ -162,20 +162,28 @@ namespace AndreasReitberger.Shared.Core.Utilities
 #if NET6_0_OR_GREATER
         public static byte[] SaltWithPasswordString(string password, byte[]? salt = null, int keySize = 32, int iterations = 1000)
         {
-            byte[] pwd = Encoding.Unicode.GetBytes(password);
-            salt ??= CreateRandomSalt(7);
+            if (password is null)
+                throw new ArgumentNullException(nameof(password));
+            if (keySize <= 0)
+                throw new ArgumentOutOfRangeException(nameof(keySize), "Key size must be greater than zero.");
+            if (iterations <= 0)
+                throw new ArgumentOutOfRangeException(nameof(iterations), "Iteration count must be greater than zero.");
+            if (salt is { Length: 0 })
+                throw new ArgumentException("Salt must not be empty.", nameof(salt));
+
+            bool generatedSalt = salt is null;
+            byte[] saltBytes = salt ?? CreateRandomSalt(7);
+            byte[] passwordBytes = Encoding.Unicode.GetBytes(password);
             try
-            {      
-                return Rfc2898DeriveBytes.Pbkdf2(pwd, salt, iterations, HashAlgorithmName.SHA256, keySize);
+            {
+                return Rfc2898DeriveBytes.Pbkdf2(passwordBytes, saltBytes, iterations, HashAlgorithmName.SHA256, keySize);
             }
-            catch(Exception) { }
             finally
             {
-                // Clear the buffers
-                ClearBytes(pwd);
-                ClearBytes(salt);
+                CryptographicOperations.ZeroMemory(passwordBytes);
+                if (generatedSalt)
+                    CryptographicOperations.ZeroMemory(saltBytes);
             }
-            return [];
         }
 
         /// <summary>

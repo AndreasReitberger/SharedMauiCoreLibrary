@@ -22,7 +22,19 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            throw new NotImplementedException();
+            if (value is not DateTime dateTime)
+                return null;
+
+            double unixMilliseconds = (DateTime.SpecifyKind(dateTime, DateTimeKind.Unspecified) - DateTime.UnixEpoch).TotalMilliseconds;
+            Type resultType = Nullable.GetUnderlyingType(targetType) ?? targetType;
+            if (resultType == typeof(int))
+                return checked((int)Math.Round(unixMilliseconds, MidpointRounding.AwayFromZero));
+            if (resultType == typeof(double))
+                return unixMilliseconds;
+            if (resultType == typeof(float))
+                return (float)unixMilliseconds;
+
+            return System.Convert.ToInt64(Math.Round(unixMilliseconds, MidpointRounding.AwayFromZero));
         }
     }
 }

@@ -1,4 +1,6 @@
-﻿namespace AndreasReitberger.Shared.Core.Database.Service
+﻿using Microsoft.Data.SqlClient;
+
+namespace AndreasReitberger.Shared.Core.Database.Service
 {
     public partial class SqlDatabaseService
     {
@@ -18,6 +20,12 @@
             public SqlConnectionBuilder WithConnectionString(string connectionString)
             {
                 _service.ConnectionString = connectionString;
+                return this;
+            }
+
+            public SqlConnectionBuilder WithCredentials(SqlCredential credentials)
+            {
+                _service.Credentials = credentials;
                 return this;
             }
             #endregion

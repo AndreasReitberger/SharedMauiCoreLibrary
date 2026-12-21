@@ -21,7 +21,7 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            throw new NotImplementedException();
+            throw new NotSupportedException("A foreground color cannot uniquely identify its background color.");
         }
     }
 }

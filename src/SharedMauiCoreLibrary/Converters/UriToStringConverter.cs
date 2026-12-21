@@ -16,7 +16,10 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            throw new NotImplementedException();
+            return value is string uriText &&
+                Uri.TryCreate(uriText, UriKind.RelativeOrAbsolute, out Uri? uri)
+                    ? uri
+                    : null;
         }
     }
 }

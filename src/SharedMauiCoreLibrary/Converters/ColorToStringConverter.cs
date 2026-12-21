@@ -8,14 +8,16 @@ namespace AndreasReitberger.Shared.Core.Converters
         {
             if (value is Color color)
             {
-                return color.ToHex();
+                return color.ToArgbHex();
             }
             return string.Empty;
         }
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            throw new NotImplementedException();
+            return value is string hex && !string.IsNullOrWhiteSpace(hex)
+                ? Color.FromArgb(hex)
+                : null;
         }
     }
 }

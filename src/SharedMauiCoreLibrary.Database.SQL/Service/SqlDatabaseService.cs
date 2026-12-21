@@ -29,55 +29,45 @@ namespace AndreasReitberger.Shared.Core.Database.Service
 
         public void ExecuteCommand(string queryString)
         {
-            using SqlConnection connection = new(ConnectionString);
-            SqlCommand cmd = new(queryString, connection);
-            cmd.Connection.Open();
-            cmd.ExecuteNonQuery();
+            using SqlConnection connection = CreateConnection();
+            using SqlCommand command = new(queryString, connection);
+            connection.Open();
+            command.ExecuteNonQuery();
         }
 
         public long ExecuteScalarCommand(string queryString)
         {
-            using SqlConnection connection = new(ConnectionString);
-            SqlCommand cmd = new(queryString, connection);
-            cmd.Connection.Open();
-            object res = cmd.ExecuteScalar();
-            long id;
-            if (res.GetType() != typeof(DBNull))
-                id = Convert.ToInt32(res);
-            else
-                id = -1;
-            return id;
+            using SqlConnection connection = CreateConnection();
+            using SqlCommand command = new(queryString, connection);
+            connection.Open();
+            object? result = command.ExecuteScalar();
+            return result is null or DBNull ? -1 : Convert.ToInt64(result);
         }
 
         public async Task ExecuteCommandAsync(string queryString)
         {
-            using SqlConnection connection = new(ConnectionString);
-            SqlCommand cmd = new(queryString, connection);
-            await cmd.Connection.OpenAsync();
-            await cmd.ExecuteNonQueryAsync();
+            using SqlConnection connection = CreateConnection();
+            using SqlCommand command = new(queryString, connection);
+            await connection.OpenAsync().ConfigureAwait(false);
+            await command.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
 
         public async Task<long> ExecuteScalarCommandAsync(string queryString)
         {
-            using SqlConnection connection = new(ConnectionString);
-            SqlCommand cmd = new(queryString, connection);
-            await cmd.Connection.OpenAsync();
-            object? res = await cmd.ExecuteScalarAsync();
-            long id;
-            if (res?.GetType() != typeof(DBNull))
-                id = Convert.ToInt32(res);
-            else
-                id = -1;
-            return id;
+            using SqlConnection connection = CreateConnection();
+            using SqlCommand command = new(queryString, connection);
+            await connection.OpenAsync().ConfigureAwait(false);
+            object? result = await command.ExecuteScalarAsync().ConfigureAwait(false);
+            return result is null or DBNull ? -1 : Convert.ToInt64(result);
         }
 
         public DataTable QueryCommand(string queryString)
         {
             DataTable result = new();
-            using SqlConnection connection = new(ConnectionString);
-            using SqlCommand cmd = new(queryString, connection);
-            cmd.Connection.Open();
-            SqlDataAdapter dataAdapter = new() { SelectCommand = cmd };
+            using SqlConnection connection = CreateConnection();
+            using SqlCommand command = new(queryString, connection);
+            connection.Open();
+            using SqlDataAdapter dataAdapter = new() { SelectCommand = command };
             dataAdapter.Fill(result);
             return result;
         }
@@ -85,13 +75,39 @@ namespace AndreasReitberger.Shared.Core.Database.Service
         public async Task<DataTable> QueryCommandAsync(string queryString)
         {
             DataTable result = new();
-            using SqlConnection connection = new(ConnectionString);         
-            using SqlCommand cmd = new(queryString, connection);
-            await cmd.Connection.OpenAsync();
-            SqlDataAdapter dataAdapter = new() { SelectCommand = cmd };
-            dataAdapter.Fill(result);        
+            using SqlConnection connection = CreateConnection();
+            using SqlCommand command = new(queryString, connection);
+            await connection.OpenAsync().ConfigureAwait(false);
+            await using SqlDataReader reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
+
+            for (int columnIndex = 0; columnIndex < reader.FieldCount; columnIndex++)
+            {
+                string baseName = reader.GetName(columnIndex);
+                if (string.IsNullOrEmpty(baseName))
+                    baseName = $"Column{columnIndex}";
+
+                string columnName = baseName;
+                int suffix = 1;
+                while (result.Columns.Contains(columnName))
+                    columnName = $"{baseName}{suffix++}";
+
+                result.Columns.Add(columnName, reader.GetFieldType(columnIndex));
+            }
+
+            while (await reader.ReadAsync().ConfigureAwait(false))
+            {
+                DataRow row = result.NewRow();
+                for (int columnIndex = 0; columnIndex < reader.FieldCount; columnIndex++)
+                    row[columnIndex] = reader.GetValue(columnIndex);
+                result.Rows.Add(row);
+            }
+
             return result;
         }
+
+        SqlConnection CreateConnection() => Credentials is SqlCredential credentials
+            ? new SqlConnection(ConnectionString, credentials)
+            : new SqlConnection(ConnectionString);
         #endregion
 
         #region Dispose

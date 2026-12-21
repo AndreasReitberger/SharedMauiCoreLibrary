@@ -16,7 +16,7 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            throw new NotImplementedException();
+            throw new NotSupportedException("ImageSource cannot be synchronously converted back to image bytes.");
         }
     }
 }

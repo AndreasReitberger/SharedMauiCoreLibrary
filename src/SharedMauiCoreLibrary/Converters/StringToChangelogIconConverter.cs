@@ -27,7 +27,7 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            return null;
+            throw new NotSupportedException("A changelog icon cannot uniquely identify its changelog type.");
         }
     }
 }

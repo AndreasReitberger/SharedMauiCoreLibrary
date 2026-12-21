@@ -15,7 +15,8 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            throw new NotImplementedException();
+            double megaBytes = System.Convert.ToDouble(value, culture);
+            return System.Convert.ToInt64(Math.Round(megaBytes * 1048576d, MidpointRounding.AwayFromZero));
         }
     }
 }

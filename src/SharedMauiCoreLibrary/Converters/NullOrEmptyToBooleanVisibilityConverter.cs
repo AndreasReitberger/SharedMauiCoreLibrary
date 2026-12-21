@@ -7,18 +7,19 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            if (value is not null)
-                return true;
-            else if (value is Array array)
+            return value switch
             {
-                return array.Length == 0;
-            }
-            else return false;
+                null => false,
+                string text => !string.IsNullOrEmpty(text),
+                Array array => array.Length > 0,
+                System.Collections.ICollection collection => collection.Count > 0,
+                _ => true
+            };
         }
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            throw new NotImplementedException();
+            throw new NotSupportedException("A boolean visibility value cannot identify the original value or its type.");
         }
     }
 }

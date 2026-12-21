@@ -6,14 +6,11 @@
 	  <Title>NET-Core Shared Library</Title>
 	  <Description>A core libray used for our .NET libraries.</Description>
 
-	  <TargetFrameworks>netstandard2.1;net8.0;net9.0;net10.0</TargetFrameworks>
-      <ImplicitUsings>enable</ImplicitUsings>
+		<TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
 	  <OutputType>Library</OutputType>
   </PropertyGroup>
 
-	<ItemGroup>
-		<None Include="..\..\README.md" Pack="true" PackagePath="\" />
-	</ItemGroup>
 
 	<ItemGroup>
 	  <PackageReference Include="FirebaseAuthentication.net" Version="4.1.0" />
@@ -21,6 +18,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<None Include="..\..\README.md" Pack="true" PackagePath="\" />
 	  <Folder Include="Utilities\" />
 	</ItemGroup>
 

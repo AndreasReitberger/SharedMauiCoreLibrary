@@ -16,23 +16,12 @@ namespace AndreasReitberger.Shared.Core.Services
             if (originalImage is null) return [];
 
             UIImageOrientation orientation = originalImage.Orientation;
-            bool landscape = originalImage.Size.Width >= originalImage.Size.Height;
-            float ratio = Convert.ToSingle(originalImage.Size.Width / originalImage.Size.Height);
+            float ratio = (float)(originalImage.Size.Width / originalImage.Size.Height);
 
             if (height <= -1)
-            {
-                if (landscape)
-                    height = width / ratio;
-                else
-                    height = width * ratio;
-            }
+                height = width / ratio;
             else if (width <= -1)
-            {
-                if (landscape)
-                    width = height / ratio;
-                else
-                    width = height * ratio;
-            }
+                width = height * ratio;
             //create a 24bit RGB image
             using CGBitmapContext context = new(IntPtr.Zero,
                                                  (int)width, (int)height, 8,
