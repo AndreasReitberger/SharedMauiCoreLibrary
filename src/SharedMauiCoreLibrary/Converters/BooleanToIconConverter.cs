@@ -21,7 +21,15 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            throw new NotImplementedException();
+            if (value is not string icon)
+                throw new FormatException("The converted icon must be a string.");
+
+            bool matchesTrue = string.Equals(icon, True, StringComparison.Ordinal);
+            bool matchesFalse = string.Equals(icon, False, StringComparison.Ordinal);
+            if (matchesTrue == matchesFalse)
+                throw new FormatException("The icon does not uniquely identify a boolean value.");
+
+            return matchesTrue;
         }
     }
 }

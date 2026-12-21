@@ -15,7 +15,7 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            return null;
+            throw new NotSupportedException("Uppercased text cannot be converted back to its original casing.");
         }
     }
 }

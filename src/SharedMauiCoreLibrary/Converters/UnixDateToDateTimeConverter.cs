@@ -21,7 +21,11 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            throw new NotImplementedException();
+            if (value is not DateTime dateTime)
+                return null;
+
+            DateTimeOffset dateTimeOffset = new(dateTime);
+            return (dateTimeOffset - DateTimeOffset.UnixEpoch).TotalSeconds;
         }
     }
 }

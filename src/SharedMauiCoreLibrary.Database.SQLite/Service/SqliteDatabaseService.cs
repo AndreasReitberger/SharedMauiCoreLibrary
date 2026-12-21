@@ -90,11 +90,7 @@ namespace AndreasReitberger.Shared.Core.Database.Service
         {
             if (Database is not null)
             {
-                try
-                {
-                    return await Database.GetWithChildrenAsync<T>(primaryKey, recursive: recursive).ConfigureAwait(false);
-                }
-                catch { }
+                return await Database.FindWithChildrenAsync<T>(primaryKey, recursive: recursive).ConfigureAwait(false);
             }
             return default;
         }
@@ -214,7 +210,7 @@ namespace AndreasReitberger.Shared.Core.Database.Service
         public async Task<int> ClearTableAsync(TableMapping mapping)
         {
             if (Database is not null)
-                await Database.DeleteAllAsync(mapping).ConfigureAwait(false);
+                return await Database.DeleteAllAsync(mapping).ConfigureAwait(false);
             return -1;
         }
         

@@ -43,6 +43,7 @@ public class Tests
     }
 
     [Test]
+    [Explicit("Requires a valid WooCommerce license and network access.")]
     public async Task TestLicenseServer()
     {
         try
@@ -68,6 +69,7 @@ public class Tests
     }
 
     [Test]
+    [Explicit("Requires a valid Envato access token and network access.")]
     public async Task TestEnvatoLicenseCheck()
     {
         try

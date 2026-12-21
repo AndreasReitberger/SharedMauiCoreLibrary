@@ -66,7 +66,7 @@ public class DatabaseTests
         }
         catch (Exception ex)
         {
-            Assert.Fail(ex.Message);
+            Assert.Fail(ex.ToString());
         }
     }
 
@@ -98,11 +98,17 @@ public class DatabaseTests
             loaded = await sqlite.GetWithChildrenAsync<ToDoItem>(item.Id);
             Assert.That(loaded, Is.Null);
 
+            await sqlite.InsertWithChildrenAsync(item);
+            TableMapping mapping = new(typeof(ToDoItem), CreateFlags.None);
+            int cleared = await sqlite.ClearTableAsync(mapping);
+            Assert.That(cleared, Is.EqualTo(1));
+            Assert.That(await sqlite.GetWithChildrenAsync<ToDoItem>(item.Id), Is.Null);
+
             await sqlite.TryDropTableAsync<ToDoItem>();
         }
         catch (Exception ex)
         {
-            Assert.Fail(ex.Message);
+            Assert.Fail(ex.ToString());
         }
     }
 

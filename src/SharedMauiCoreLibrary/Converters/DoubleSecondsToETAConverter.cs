@@ -30,7 +30,7 @@ namespace AndreasReitberger.Shared.Core.Converters
             if (value is DateTime eta)
             {
                 TimeSpan time = eta.Subtract(DateTime.Now);
-                return time.TotalHours;
+                return time.TotalSeconds;
             }
             else return 0;
         }
