@@ -66,7 +66,7 @@ namespace AndreasReitberger.Shared.Core.Platforms.MacCatalyst.Utilities
                         List<Dictionary<string, object>> List = [];
                         for (nuint i = 0; i < array.Count; i++)
                         {
-                            NSDictionary<NSString, NSObject> single = array.GetItem<NSDictionary<NSString, NSObject>>(i);
+                            NSDictionary<NSString, NSObject>? single = array.GetItem<NSDictionary<NSString, NSObject>>(i);
                             if (single != null)
                                 List.Add(ToDictionaryFromNSObject(single));
                         }
