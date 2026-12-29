@@ -126,3 +126,15 @@ jobs:
         dotnet build ./src/SharedMauiCoreLibrary/SharedMauiCoreLibrary.csproj /p:Configuration=Release /t:restore,build,pack /p:PackageOutputPath=./nuget /p:ContinuousIntegrationBuild=true /p:DeterministicSourcePaths=false
         dotnet build ./src/SharedMauiCoreLibrary.Licensing/SharedMauiCoreLibrary.Licensing.csproj /p:Configuration=Release /t:restore,build,pack /p:PackageOutputPath=./nuget /p:ContinuousIntegrationBuild=true /p:DeterministicSourcePaths=false
 
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+    - name: Install workloads
+      run: dotnet workload install maui-tizen --source https://api.nuget.org/v3/index.json
+    - name: Test
+      run: dotnet test ./src/SharedMauiCoreLibrary.Test/SharedMauiCoreLibrary.Test.csproj -p:LibraryTargetFrameworks=net10.0 -p:GeneratePackageOnBuild=false

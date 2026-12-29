@@ -11,6 +11,8 @@
 		<!-- Causes problems on windows?! -->
 		<TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('windows')) and !$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks);net10.0-macos;net11.0-macos</TargetFrameworks>
 		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0;net11.0-windows10.0.19041.0</TargetFrameworks>
+		<!-- Limits the target frameworks, for example to run the tests without the mobile workloads: -p:LibraryTargetFrameworks=net10.0 -->
+		<TargetFrameworks Condition="'$(LibraryTargetFrameworks)' != ''">$(LibraryTargetFrameworks)</TargetFrameworks>
 		<!-- General -->
 		<UseMaui>true</UseMaui>
 		<SingleProject>true</SingleProject>

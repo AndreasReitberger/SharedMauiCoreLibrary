@@ -1,9 +1,6 @@
 ﻿using AndreasReitberger.Shared.Core.Database.Service;
-using AndreasReitberger.Shared.Core.Utilities;
 using CommunityToolkit.Mvvm.ComponentModel;
-using SharedMauiCoreLibrary.Test.Utilities;
 using SQLite;
-using System.Reflection;
 
 namespace SharedMauiCoreLibrary.Test;
 
@@ -28,32 +25,22 @@ public partial class ToDoItem : ObservableObject
 
 public class DatabaseTests
 {
-    readonly string datbasename = "test.db";
+    string databasePath = string.Empty;
     SqliteDatabaseService? sqlite;
     SqlDatabaseService? sql;
-
-    SecretAppSetting? appSecrets;
 
     [SetUp]
     public void Setup()
     {
-        var assembly = IntrospectionExtensions.GetTypeInfo(typeof(Tests)).Assembly;
-        UserSecretsManager secrets = new UserSecretsManager.UserSecretsManagerBuilder()
-            .WithAppNamespace("SharedMauiCoreLibrary.Test")
-            .WithCustomAssambly(assembly)
+        databasePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        sqlite = new SqliteDatabaseService.SqliteConnectionBuilder()
+            .WithLocalPath(databasePath)
+            .WithPassphrase("test passphrase")
             .Build();
-        appSecrets = secrets.ReadSection<SecretAppSetting>("CoreTests");
-        if (appSecrets is not null)
-        {
-            sqlite = new SqliteDatabaseService.SqliteConnectionBuilder()
-                .WithLocalPath(Path.Combine(Directory.GetCurrentDirectory(), datbasename))
-                .WithPassphrase(appSecrets.Passphrase)
-                .Build();
 
-            sql = new SqlDatabaseService.SqlConnectionBuilder()
-                .WithConnectionString("")
-                .Build();
-        }
+        sql = new SqlDatabaseService.SqlConnectionBuilder()
+            .WithConnectionString("")
+            .Build();
     }
 
     [Test]
@@ -121,5 +108,6 @@ public class DatabaseTests
             sqlite?.Dispose();
         }
         sql?.Dispose();
+        File.Delete(databasePath);
     }
 }
