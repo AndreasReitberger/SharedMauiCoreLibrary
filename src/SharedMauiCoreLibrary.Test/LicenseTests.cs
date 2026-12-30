@@ -28,9 +28,9 @@ public class Tests
             .WithLicenseServer(serverAddress: licenseUri, port: null, https: true)
             .Build();
         if (appSecrets == null)
-            throw new ArgumentNullException(nameof(appSecrets));
+            Assert.Ignore("The `secrets.json` file is missing.");
         info = new LicenseInfo.LicenseInfoBuilder()
-            .WithProductIdentifier(appSecrets.ProductCode)
+            .WithProductIdentifier(appSecrets!.ProductCode)
             .WithLicense(appSecrets.License)
             .WithDomain(appSecrets.Domain)
             .WithOptions(new LicenseOptions()
