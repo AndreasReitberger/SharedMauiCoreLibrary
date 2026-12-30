@@ -28,15 +28,15 @@ builder
     .UseMauiApp<App>()
     .UseMauiCommunityToolkit()
     .ConfigureSyncfusionCore()
-    .ConfigureCoreLibrary()     // <= add this
+    .ConfigureCoreLibrary()         // <= add this, it calls `UseMauiCommunityToolkit()`
     //...
 ```
-This will automatically initialize following extensions.
+The other services are optional and have to be added separately.
 
 ```cs
-.UseMauiCommunityToolkit()
-.ConfigureDispatching()
-.ConfigureDispatchManager()       // Inits the DispatchManager with the configured dispatcher
+.ConfigureDispatchManager()             // Inits the DispatchManager with the dispatcher of the app
+.ConfigureShellNavigator("MainPage")    // Inits the ShellNavigator with the root page
+.ConfigureLocalizationManager([new("en-US"), new("de-DE")])
 ```
 
 ## Available content
@@ -183,8 +183,8 @@ This `Converter` converts a `Double` into a `TimeSpan`.
 ```     
 
 
-#### DoubleHoursToTimeSpanConverter
-This `Converter` converts a `List<string>` into a single `String` with the defined separator char.
+#### ListToStringConverter
+This `Converter` converts a collection of `string` into a single `String` with the defined separator char.
 
 #### LongToGigaByteConverter
 This `Converter` converts a `long` into a `Double`. The result wil be in GigaBytes.
@@ -325,13 +325,19 @@ public partial class BaseViewModel : ViewModelBase
 ```
 
 #### JsonConvertHelper
-This `Class` uses Newtonsoft.JSON in order to serialize and deserialize objects to strings and vice reverse.
+This `Class` uses `System.Text.Json` in order to serialize and deserialize objects to strings and vice reverse.
 This is helpful if you want to store Collections or custom objects in the MAUI.Preferences (Settings).
 
+Pass a `JsonSerializerContext` which contains your types. Without it, only simple types and the types of this library work.
+For other types the default value is returned, and `OnError` is called (or an error is written to `Trace`).
+
 ```cs
+[JsonSerializable(typeof(ObservableCollection<KlipperWebCamSettingsInfo>))]
+public partial class AppJsonContext : JsonSerializerContext { }
+
 // Convert to a String
-SettingsApp.WebCam_DefaultWebCamSettings = JsonConvertHelper.ToSettingsString(value);
+SettingsApp.WebCam_Settings = JsonConvertHelper.ToSettingsString(webcams, context: AppJsonContext.Default);
 
 // Convert back to an object
-ObservableCollection<KlipperWebCamSettingsInfo> webcams = JsonConvertHelper.ToObject(SettingsApp.WebCam_Settings, new ObservableCollection<KlipperWebCamSettingsInfo>());
+webcams = JsonConvertHelper.ToObject(SettingsApp.WebCam_Settings, new ObservableCollection<KlipperWebCamSettingsInfo>(), context: AppJsonContext.Default);
 ```
