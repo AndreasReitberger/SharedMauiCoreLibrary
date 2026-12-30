@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Globalization;
+using System.Reflection;
 using System.Windows.Input;
 
 namespace AndreasReitberger.Shared.Core.Behaviors
@@ -56,10 +57,9 @@ namespace AndreasReitberger.Shared.Core.Behaviors
             }
             EventInfo? eventInfo = (AssociatedObject?.GetType()?.GetRuntimeEvent(name))
                 ?? throw new ArgumentException(string.Format("EventToCommandBehavior: Can't register the '{0}' event.", EventName));
-            MethodInfo? methodInfo = typeof(EventToCommandBehavior)?.GetTypeInfo()?.GetDeclaredMethod("OnEvent");
             if (eventInfo.EventHandlerType is not null)
             {
-                eventHandler = methodInfo?.CreateDelegate(eventInfo.EventHandlerType, this);
+                eventHandler = new Action<object?, object?>(OnEvent).Method.CreateDelegate(eventInfo.EventHandlerType, this);
                 eventInfo.AddEventHandler(AssociatedObject, eventHandler);
             }
         }
@@ -84,33 +84,21 @@ namespace AndreasReitberger.Shared.Core.Behaviors
             eventHandler = null;
         }
 
-        /* needed?
-        void OnEvent(object sender, object eventArgs)
+        void OnEvent(object? sender, object? eventArgs)
         {
-            if (Command == null)
+            if (Command is null)
             {
                 return;
             }
 
-            object? resolvedParameter;
-            if (CommandParameter != null)
-            {
-                resolvedParameter = CommandParameter;
-            }
-            else if (Converter != null)
-            {
-                resolvedParameter = Converter?.Convert(eventArgs, typeof(object), null, null);
-            }
-            else
-            {
-                resolvedParameter = eventArgs;
-            }
+            object? resolvedParameter = CommandParameter ??
+                (Converter is not null ? Converter.Convert(eventArgs, typeof(object), null, CultureInfo.CurrentCulture) : eventArgs);
             if (Command.CanExecute(resolvedParameter))
             {
                 Command.Execute(resolvedParameter);
             }
         }
-        */
+
         static void OnEventNameChanged(BindableObject bindable, object oldValue, object newValue)
         {
             var behavior = (EventToCommandBehavior)bindable;
