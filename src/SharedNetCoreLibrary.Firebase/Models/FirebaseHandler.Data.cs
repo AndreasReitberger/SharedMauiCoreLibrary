@@ -1,6 +1,7 @@
 ﻿using AndreasReitberger.Shared.Core.Utilities;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Firebase.Database.Query;
+using Newtonsoft.Json;
 using System.Collections;
 using System.Collections.Concurrent;
 
@@ -11,23 +12,17 @@ namespace AndreasReitberger.Shared.Firebase
         #region Settings Sync
         public async Task<T?> GetDataAsync<T>(string child)
         {
-            T? result = default;
             try
             {
-                // Don't sync user data if logged out or for anonymous logins
-                if (CurrentUser is null) return result;
-                client ??= ConnectWithToken(Token);
-                ChildQuery t = client
-                    .Child(child)
-                    ;
-                string listJson = await t.OnceAsJsonAsync();
-                result = JsonConvertHelper.ToObject<T>(listJson);
+                // Don't read data if logged out
+                if (CurrentUser is null) return default;
+                return await ReadAsync<T>(GetClient().Child(child));
             }
             catch (Exception exc)
             {
                 OnErrorEvent(new(exc));
             }
-            return result;
+            return default;
         }
         #endregion
 
@@ -38,12 +33,7 @@ namespace AndreasReitberger.Shared.Firebase
             {
                 // Don't sync user data if logged out or for anonymous logins
                 if (CurrentUser is null || CurrentUser?.User?.IsAnonymous == true) return false;
-                client ??= ConnectWithToken(Token);
-                await client
-                    .Child("users")
-                    .Child(CurrentUser?.User.Uid)
-                    .Child(child)
-                    .PutAsync(settings);
+                await GetUserQuery(child).PutAsync(settings);
                 return true;
             }
             catch (Exception exc)
@@ -60,24 +50,10 @@ namespace AndreasReitberger.Shared.Firebase
             {
                 // Don't sync user data if logged out or for anonymous logins
                 if (CurrentUser is null || CurrentUser.User?.IsAnonymous == true) return;
-                bool update = false;
-                CloudSettings = await GetAppSettingsConcurrentDictionaryAsync(child: child);
-                if (CloudSettings.TryGetValue(settingsKey, out Tuple<object, Type>? value))
-                {
-                    if (!value.Equals(settings.Item2))
-                    {
-                        CloudSettings?.TryUpdate(settingsKey, settings, value);
-                        update = true;
-                    }
-                }
-                else
-                {
-                    CloudSettings?.TryAdd(settingsKey, settings);
-                    update = true;
-                }
-                if (update && CloudSettings is not null)
-                    // Must send always the whole dictionary, otherwise the other keys are deleted
-                    await AddOrUpdateAppSettingsConcurrentDictionaryAsync(settings: CloudSettings, child: child);
+                // Write only this setting, so that the others can't get lost
+                await GetUserQuery(child).Child(settingsKey).PutAsync(settings);
+                CloudSettings ??= [];
+                CloudSettings[settingsKey] = settings;
             }
             catch (Exception exc)
             {
@@ -90,12 +66,7 @@ namespace AndreasReitberger.Shared.Firebase
             {
                 // Don't sync user data if logged out or for anonymous logins
                 if (CurrentUser is null || CurrentUser?.User?.IsAnonymous == true) return;
-                client ??= ConnectWithToken(Token);
-                await client
-                    .Child("users")
-                    .Child(CurrentUser?.User.Uid)
-                    .Child(child)
-                    .PutAsync(settings);
+                await GetUserQuery(child).PutAsync(settings);
             }
             catch (Exception exc)
             {
@@ -107,56 +78,19 @@ namespace AndreasReitberger.Shared.Firebase
             try
             {
                 // Don't sync user data if logged out or for anonymous logins
-                if (CurrentUser is null || CurrentUser?.User?.IsAnonymous == true) return;
-                client ??= ConnectWithToken(Token);
-                if (appendData && data is IList enumerable)
-                {
-                    T? currentData = await GetUserDataAsync<T>(child);
-                    if (currentData is not null && currentData is IList list)
-                    {
-                        foreach (object? element in list)
-                        {
-                            if (!enumerable.Contains(element))
-                                enumerable.Add(element);
-                        }
-                        ;
-                    }
-                }
-                string encryptedJsonDate = string.Empty;
+                if (CurrentUser is null || CurrentUser.User?.IsAnonymous == true) return;
+                ChildQuery query = GetUserQuery(child);
+                // If the current data can't be read, this throws and nothing is overwritten
+                if (appendData)
+                    Append(data, await ReadAsync<T>(query, key));
                 if (EnableEncryption && key is not null)
                 {
-                    // Decrypt data before converting it
-                    string? plainText = JsonConvertHelper.ToSettingsString(data);
-                    if (plainText is not null)
-                    {
-                        encryptedJsonDate = EncryptionManager.EncryptStringToBase64String(plainText, key);
-                        if (child is not null)
-                            await client
-                                .Child("users")
-                                .Child(CurrentUser?.User.Uid)
-                                .Child(child)
-                                .PutAsync(encryptedJsonDate);
-                        else
-                            await client
-                                .Child("users")
-                                .Child(CurrentUser?.User.Uid)
-                                .PutAsync(encryptedJsonDate);
-                    }
+                    string encrypted = EncryptionManager.EncryptStringToBase64String(JsonConvert.SerializeObject(data), key);
+                    // A plain string is sent as it is, so it must be converted to JSON
+                    await query.PutAsync(JsonConvert.SerializeObject(encrypted));
                 }
                 else
-                {
-                    if (child is not null)
-                        await client
-                            .Child("users")
-                            .Child(CurrentUser?.User.Uid)
-                            .Child(child)
-                            .PutAsync(data);
-                    else
-                        await client
-                            .Child("users")
-                            .Child(CurrentUser?.User.Uid)
-                            .PutAsync(data);
-                }
+                    await query.PutAsync<T>(data);
             }
             catch (Exception exc)
             {
@@ -167,25 +101,12 @@ namespace AndreasReitberger.Shared.Firebase
         {
             try
             {
-                // Don't sync user data if logged out or for anonymous logins
+                // Don't sync user data if logged out
                 if (CurrentUser is null) return;
-                client ??= ConnectWithToken(Token);
-                if (appendData && data is IList enumerable)
-                {
-                    T? currentData = await GetUserDataAsync<T>(child);
-                    if (currentData is not null && currentData is IList list)
-                    {
-                        foreach (object? element in list)
-                        {
-                            if (!enumerable.Contains(element))
-                                enumerable.Add(element);
-                        }
-                        ;
-                    }
-                }
-                await client
-                    .Child(child)
-                    .PutAsync(data);
+                ChildQuery query = GetClient().Child(child);
+                if (appendData)
+                    Append(data, await ReadAsync<T>(query));
+                await query.PutAsync<T>(data);
             }
             catch (Exception exc)
             {
@@ -193,100 +114,53 @@ namespace AndreasReitberger.Shared.Firebase
             }
         }
         public async Task<Dictionary<string, Tuple<object, Type>>> GetAppSettingsDictionaryAsync(string child = "settings")
-        {
-            Dictionary<string, Tuple<object, Type>> result = [];
-            try
-            {
-                // Don't sync user data if logged out or for anonymous logins
-                if (CurrentUser is null || CurrentUser?.User?.IsAnonymous == true) return result;
-                client ??= ConnectWithToken(Token);
-                ChildQuery t = client
-                    .Child("users")
-                    .Child(CurrentUser?.User.Uid)
-                    .Child(child)
-                    ;
-                string listJson = await t.OnceAsJsonAsync();
-                result = JsonConvertHelper.ToObject<Dictionary<string, Tuple<object, Type>>>(listJson) ?? [];
-            }
-            catch (Exception exc)
-            {
-                OnErrorEvent(new(exc));
-            }
-            return result;
-        }
+            => await GetUserDataAsync<Dictionary<string, Tuple<object, Type>>>(child) ?? [];
         public async Task<ConcurrentDictionary<string, Tuple<object, Type>>> GetAppSettingsConcurrentDictionaryAsync(string child = "settings")
-        {
-            ConcurrentDictionary<string, Tuple<object, Type>> result = [];
-            try
-            {
-                // Don't sync user data if logged out or for anonymous logins
-                if (CurrentUser is null || CurrentUser?.User?.IsAnonymous == true) return result;
-                client ??= ConnectWithToken(Token);
-                ChildQuery t = client
-                    .Child("users")
-                    .Child(CurrentUser?.User.Uid)
-                    .Child(child)
-                    ;
-                string listJson = await t.OnceAsJsonAsync();
-                result = JsonConvertHelper.ToObject<ConcurrentDictionary<string, Tuple<object, Type>>>(listJson) ?? [];
-            }
-            catch (Exception exc)
-            {
-                OnErrorEvent(new(exc));
-            }
-            return result;
-        }
+            => await GetUserDataAsync<ConcurrentDictionary<string, Tuple<object, Type>>>(child) ?? [];
         public async Task<T?> GetUserDataAsync<T>(string? child = null, string userPath = "users", string? key = null)
         {
-            T? result = default;
             try
             {
                 // Don't sync user data if logged out or for anonymous logins
-                if (CurrentUser is null || CurrentUser?.User?.IsAnonymous == true) return result;
-                client ??= ConnectWithToken(Token);
-                ChildQuery t = child is not null ? client
-                     .Child(userPath)
-                     .Child(CurrentUser?.User.Uid)
-                     .Child(child)
-                     : client
-                     .Child(userPath)
-                     .Child(CurrentUser?.User.Uid)
-                     ;
-                string listJson = await t.OnceAsJsonAsync();
-                if (listJson == "null" || listJson is null)
-                    listJson = string.Empty;
-                if (EnableEncryption && key is not null)
-                {
-                    // Decrypt data before converting it
-                    listJson = EncryptionManager.DecryptStringFromBase64String(listJson, key);
-                }
-                result = JsonConvertHelper.ToObject<T>(listJson);
+                if (CurrentUser is null || CurrentUser.User?.IsAnonymous == true) return default;
+                return await ReadAsync<T>(GetUserQuery(child, userPath), key);
             }
             catch (Exception exc)
             {
                 OnErrorEvent(new(exc));
             }
-            return result;
+            return default;
         }
-        public async Task<T?> GetDefaultDataAsync<T>(string child)
+        public Task<T?> GetDefaultDataAsync<T>(string child) => GetDataAsync<T>(child);
+        #endregion
+
+        #region Private
+        ChildQuery GetUserQuery(string? child = null, string userPath = "users")
         {
-            T? result = default;
-            try
-            {
-                // Don't sync user data if logged out
-                if (CurrentUser is null) return result;
-                client ??= ConnectWithToken(Token);
-                ChildQuery t = client
-                    .Child(child);
-                string listJson = await t.OnceAsJsonAsync();
-                result = JsonConvertHelper.ToObject<T>(listJson);
-            }
-            catch (Exception exc)
-            {
-                OnErrorEvent(new(exc));
-            }
-            return result;
+            ChildQuery query = GetClient().Child(userPath).Child(CurrentUser?.User.Uid);
+            return child is null ? query : query.Child(child);
         }
+
+        async Task<T?> ReadAsync<T>(ChildQuery query, string? key = null)
+        {
+            string? json = await query.OnceAsJsonAsync();
+            if (EnableEncryption && key is not null)
+                json = EncryptionManager.DecryptStringFromBase64String(FromJson<string>(json), key);
+            return FromJson<T>(json);
+        }
+
+        static void Append<T>(T data, T? currentData)
+        {
+            if (data is not IList target || currentData is not IList current) return;
+            foreach (object? element in current)
+            {
+                if (!target.Contains(element))
+                    target.Add(element);
+            }
+        }
+
+        // `FirebaseDatabase.net` writes the data with `Newtonsoft.Json`, so it must be read the same way
+        internal static T? FromJson<T>(string? json) => string.IsNullOrEmpty(json) ? default : JsonConvert.DeserializeObject<T>(json!);
         #endregion
 
     }
