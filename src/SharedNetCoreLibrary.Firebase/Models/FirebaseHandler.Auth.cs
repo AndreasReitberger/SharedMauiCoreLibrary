@@ -22,8 +22,11 @@ namespace AndreasReitberger.Shared.Firebase
         public partial FirebaseAuthConfig? Config { get; set; }
         partial void OnConfigChanged(FirebaseAuthConfig? value)
         {
-            if (value is not null)
-                authClient = new(value);
+            if (authClient is not null)
+                authClient.AuthStateChanged -= AuthStateChanged;
+            authClient = value is not null ? new(value) : null;
+            if (authClient is not null)
+                authClient.AuthStateChanged += AuthStateChanged;
         }
 
         [ObservableProperty, JsonIgnore]
@@ -42,7 +45,9 @@ namespace AndreasReitberger.Shared.Firebase
         }
         partial void OnCurrentUserChanging(UserCredential? value)
         {
-            Unsubscribe<object>();
+            // Keep the subscriptions if only the token of the same user was refreshed
+            if (value?.User?.Uid is string uid && uid == CurrentUser?.User?.Uid) return;
+            UnsubscribeAll();
         }
 
         [ObservableProperty]
@@ -65,14 +70,16 @@ namespace AndreasReitberger.Shared.Firebase
 
         #region Ctor
 
-        public FirebaseHandler(string domain, string uri, string api, string secret, FirebaseAuthConfig config) : base()
+        public FirebaseHandler(string domain, string uri, string api, string secret, FirebaseAuthConfig? config) : base()
         {
-            Config = config;
             apiKey = api;
             baseUri = uri;
             appSecret = secret;
             authDomain = domain;
-            UseDefaultConfig();
+            if (config is not null)
+                Config = config;
+            else
+                UseDefaultConfig();
         }
         #endregion
 
@@ -97,12 +104,7 @@ namespace AndreasReitberger.Shared.Firebase
         #endregion
 
         #region Config
-        public void UseDefaultConfig()
-        {
-            Config = GetDefaultAuthConfig();
-            authClient = new FirebaseAuthClient(Config);
-            authClient.AuthStateChanged += AuthStateChanged;
-        }
+        public void UseDefaultConfig() => Config = GetDefaultAuthConfig();
 
         public FirebaseAuthConfig GetDefaultAuthConfig()
         {
@@ -147,6 +149,9 @@ namespace AndreasReitberger.Shared.Firebase
                 AuthTokenAsyncFactory = async () => await Task.FromResult(token).ConfigureAwait(false)
             });
         }
+
+        // The user refreshes an expired token
+        FirebaseClient GetClient() => client ??= ConnectWithLogin(() => CurrentUser?.User is User user ? user.GetIdTokenAsync() : Task.FromResult(Token));
 
         public async Task<UserCredential?> LoginAnonymouslyAsync()
         {

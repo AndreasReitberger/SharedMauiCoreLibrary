@@ -33,5 +33,6 @@
     <ProjectReference Include="..\SharedMauiCoreLibrary.Database.SQL\SharedMauiCoreLibrary.Database.SQL.csproj" />
     <ProjectReference Include="..\SharedMauiCoreLibrary.Licensing\SharedMauiCoreLibrary.Licensing.csproj" />
     <ProjectReference Include="..\SharedMauiCoreLibrary\SharedMauiCoreLibrary.csproj" />
+    <ProjectReference Include="..\SharedNetCoreLibrary.Firebase\SharedNetCoreLibrary.Firebase.csproj" />
   </ItemGroup>
 </Project>

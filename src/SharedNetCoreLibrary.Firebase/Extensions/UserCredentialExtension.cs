@@ -1,5 +1,4 @@
-﻿using AndreasReitberger.Shared.Core.Utilities;
-using Firebase.Auth;
+﻿using Firebase.Auth;
 using Firebase.Database;
 using Firebase.Database.Query;
 
@@ -25,7 +24,7 @@ namespace AndreasReitberger.Shared.Firebase.Extensions
                 .Child(child)
                 ;
             string listJson = await t.OnceAsJsonAsync();
-            result = JsonConvertHelper.ToObject<Dictionary<string, Tuple<object, Type>>>(listJson) ?? [];
+            result = FirebaseHandler.FromJson<Dictionary<string, Tuple<object, Type>>>(listJson) ?? [];
             return result;
         }
         #endregion
