@@ -5,7 +5,7 @@ namespace AndreasReitberger.Shared.Core.Licensing.Envato
     /// <summary>
     /// Represents an envato verify purchase response
     ///"amount": the price of the item
-    ///"sold_At": date
+    ///"sold_at": date
     ///"license": "Regular License" | "Extended License"
     ///"support_amount": the price for support
     ///"supported_until": date till support is available
@@ -17,10 +17,11 @@ namespace AndreasReitberger.Shared.Core.Licensing.Envato
         #region Properties
         [ObservableProperty]
         [JsonPropertyName("amount")]
+        [JsonConverter(typeof(NumberToStringConverter))]
         public partial string Amount { get; set; } = string.Empty;
 
         [ObservableProperty]
-        [JsonPropertyName("sold_At")]
+        [JsonPropertyName("sold_at")]
         public partial string SoldAt { get; set; } = string.Empty;
 
         [ObservableProperty]
@@ -29,6 +30,7 @@ namespace AndreasReitberger.Shared.Core.Licensing.Envato
 
         [ObservableProperty]
         [JsonPropertyName("support_amount")]
+        [JsonConverter(typeof(NumberToStringConverter))]
         public partial string SupportAmount { get; set; } = string.Empty;
 
         [ObservableProperty]

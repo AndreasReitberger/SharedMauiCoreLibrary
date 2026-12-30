@@ -10,13 +10,14 @@ namespace AndreasReitberger.Shared.Core.Licensing.Envato
     ///"author_username": the author username
     ///"author_url": the url to the author page
     ///"url": item url
-    ///"updatedAt": last updated date of this item
+    ///"updated_at": last updated date of this item
     /// </summary>
     public partial class EnvatoItem : ObservableObject
     {
         #region Properties
         [ObservableProperty]
         [JsonPropertyName("id")]
+        [JsonConverter(typeof(NumberToStringConverter))]
         public partial string Id { get; set; } = string.Empty;
 
         [ObservableProperty]
@@ -25,6 +26,7 @@ namespace AndreasReitberger.Shared.Core.Licensing.Envato
 
         [ObservableProperty]
         [JsonPropertyName("number_of_sales")]
+        [JsonConverter(typeof(NumberToStringConverter))]
         public partial string Sales { get; set; } = string.Empty;
 
         [ObservableProperty]
@@ -40,7 +42,7 @@ namespace AndreasReitberger.Shared.Core.Licensing.Envato
         public partial string Url { get; set; } = string.Empty;
 
         [ObservableProperty]
-        [JsonPropertyName("updatedAt")]
+        [JsonPropertyName("updated_at")]
         public partial string UpdatedAt { get; set; } = string.Empty;
         #endregion
     }
