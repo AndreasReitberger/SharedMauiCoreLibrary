@@ -71,8 +71,9 @@ namespace AndreasReitberger.Shared.Core.Localization
             {
                 cultureCode = CultureInfo.CurrentCulture.Name;
             }
-            LocalizationInfo? info = GetLocalizationInfoBasedOnCode(cultureCode) ?? Languages.FirstOrDefault();
-            if (info?.Code != Languages.First().Code)
+            LocalizationInfo? info = GetLocalizationInfoBasedOnCode(cultureCode) ?? GetRelatedLanguage(cultureCode) ?? Languages?.FirstOrDefault();
+            // Without any languages, the default culture is used
+            if (info is null || info.Code != Languages?.FirstOrDefault()?.Code)
             {
                 Change(info);
             }
@@ -81,6 +82,32 @@ namespace AndreasReitberger.Shared.Core.Localization
                 CurrentLanguage = info;
                 CurrentCulture = new CultureInfo(info.Code);
             }
+        }
+
+        // For instance `de-DE` for `de-AT`. The parents respect the script, so `zh-HK` leads to `zh-TW` before `zh-CN`.
+        LocalizationInfo? GetRelatedLanguage(string cultureCode)
+        {
+            foreach (string parent in GetCultureCodes(cultureCode))
+            {
+                if (Languages?.FirstOrDefault(x => GetCultureCodes(x.Code).Contains(parent)) is LocalizationInfo info)
+                    return info;
+            }
+            return null;
+        }
+
+        // The culture and its parents, for instance `de-AT` and `de`
+        static List<string> GetCultureCodes(string cultureCode)
+        {
+            List<string> codes = [];
+            try
+            {
+                for (CultureInfo culture = new(cultureCode); !string.IsNullOrEmpty(culture.Name); culture = culture.Parent)
+                {
+                    codes.Add(culture.Name);
+                }
+            }
+            catch (CultureNotFoundException) { }
+            return codes;
         }
 
         public void SetLanguages(List<LocalizationInfo> languages) => Languages = languages ?? [];
@@ -126,15 +153,19 @@ namespace AndreasReitberger.Shared.Core.Localization
             });
         }
 
+        /// <summary>
+        /// Runs the function and raises <c>LanguageChanged</c>, if it returns <c>true</c>.
+        /// </summary>
         public bool Change(LocalizationInfo info, Func<LocalizationInfo, bool> function)
         {
+            if (function?.Invoke(info) is not true) return false;
             OnLanguageChanged(new()
             {
                 LangaugeInfo = info,
                 LangaugeCode = info.Code,
                 Culture = CurrentCulture,
             });
-            return function?.Invoke(info) ?? false;
+            return true;
         }
         #endregion
 
