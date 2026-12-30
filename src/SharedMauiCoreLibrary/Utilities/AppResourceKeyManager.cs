@@ -4,38 +4,22 @@
     {
         public static void OverrideKeyValue<T>(ResourceDictionary resources, string key, T newValue)
         {
-            Stack<ResourceDictionary> allMergedDicts = new();
             foreach (ResourceDictionary mergedDict in resources.MergedDictionaries)
             {
-                allMergedDicts.Push(mergedDict);
+                OverrideKeyValue(mergedDict, key, newValue);
             }
-            do
+            // `TryGetValue` also searches the merged dictionaries. A copy of their value here would hide later changes of them.
+            if (!resources.TryGetValue(key, out object currentValue) ||
+                (!resources.ContainsKey(key) && resources.MergedDictionaries.Any(dict => dict.TryGetValue(key, out _))))
             {
-                ResourceDictionary currentDictionary = allMergedDicts.Pop();
-                if (currentDictionary.MergedDictionaries.Count > 0)
-                {
-                    foreach (ResourceDictionary mergedDict in currentDictionary.MergedDictionaries)
-                    {
-                        allMergedDicts.Push(mergedDict);
-                    }
-                }
-                else
-                {
-                    if (currentDictionary.TryGetValue(key, out object dictVal))
-                    {
-                        // Check if type matches
-                        if (dictVal is T parameter)
-                        {
-                            currentDictionary[key] = newValue;
-                        }
-                        else
-                        {
-                            throw new ArrayTypeMismatchException($"The value for the key '{key}' doesn't match the type of the current value.");
-                        }
-                    }
-                }
-
-            } while (allMergedDicts?.Count > 0);
+                return;
+            }
+            // Check if type matches
+            if (currentValue is not T)
+            {
+                throw new ArrayTypeMismatchException($"The value for the key '{key}' doesn't match the type of the current value.");
+            }
+            resources[key] = newValue;
         }
     }
 }

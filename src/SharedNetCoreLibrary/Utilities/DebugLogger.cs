@@ -18,18 +18,14 @@ namespace AndreasReitberger.Shared.Core.Utilities
 #endif
         }
 
+        /// <summary>
+        /// Gets the innermost exception, or the exception itself if there is no inner one.
+        /// </summary>
         public static Exception? GetLastInnerException(Exception? exception)
         {
-            Stack<Exception?> exceptions = new();
-            exceptions.Push(exception);
-            while (exceptions.Count > 0)
+            while (exception?.InnerException is Exception innerException)
             {
-                Exception? innerException = exceptions.Pop()?.InnerException;
-                if (innerException != null)
-                {
-                    exceptions.Push(innerException);
-                }
-                else return innerException;
+                exception = innerException;
             }
             return exception;
         }

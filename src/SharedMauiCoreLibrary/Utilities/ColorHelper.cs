@@ -33,7 +33,7 @@
 
             if (0 == saturation)
             {
-                return Color.FromRgba(alpha, Convert.ToInt32(lighting * 255), Convert.ToInt32(lighting * 255), Convert.ToInt32(lighting * 255));
+                return Color.FromRgba(Convert.ToInt32(lighting * 255), Convert.ToInt32(lighting * 255), Convert.ToInt32(lighting * 255), alpha);
             }
 
             float fMax, fMid, fMin;
@@ -73,17 +73,17 @@
             switch (iSextant)
             {
                 case 1:
-                    return Color.FromRgba(alpha, iMid, iMax, iMin);
+                    return Color.FromRgba(iMid, iMax, iMin, alpha);
                 case 2:
-                    return Color.FromRgba(alpha, iMin, iMax, iMid);
+                    return Color.FromRgba(iMin, iMax, iMid, alpha);
                 case 3:
-                    return Color.FromRgba(alpha, iMin, iMid, iMax);
+                    return Color.FromRgba(iMin, iMid, iMax, alpha);
                 case 4:
-                    return Color.FromRgba(alpha, iMid, iMin, iMax);
+                    return Color.FromRgba(iMid, iMin, iMax, alpha);
                 case 5:
-                    return Color.FromRgba(alpha, iMax, iMin, iMid);
+                    return Color.FromRgba(iMax, iMin, iMid, alpha);
                 default:
-                    return Color.FromRgba(alpha, iMax, iMid, iMin);
+                    return Color.FromRgba(iMax, iMid, iMin, alpha);
             }
         }
     }

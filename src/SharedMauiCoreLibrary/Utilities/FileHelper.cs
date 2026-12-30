@@ -1,6 +1,5 @@
 ﻿using CommunityToolkit.Maui.Storage;
 using System.Runtime.Versioning;
-using System.Text;
 
 namespace AndreasReitberger.Shared.Core.Utilities
 {
@@ -113,17 +112,18 @@ namespace AndreasReitberger.Shared.Core.Utilities
         #endregion
 
         #region Helper
+        /// <summary>
+        /// Gets a file name which isn't used in the folder yet, for instance <c>report_1.pdf</c> if <c>report.pdf</c> exists.
+        /// </summary>
+        /// <param name="path">The folder</param>
+        /// <param name="targetFileName">The wanted file name, which is returned unchanged if it is free</param>
         public static string GetDuplicatedFileName(string path, string targetFileName)
         {
-            string name = string.Empty;
-            string[] parts = targetFileName.Split('_');
-            StringBuilder fileName = new();
-            for (int i = 0; i < parts.Length - 1; i++)
+            string name = targetFileName;
+            for (int i = 1; File.Exists(Path.Combine(path, name)); i++)
             {
-                fileName.Append(parts[i]);
+                name = $"{Path.GetFileNameWithoutExtension(targetFileName)}_{i}{Path.GetExtension(targetFileName)}";
             }
-            IEnumerable<string> duplicates = Directory.GetFiles(path).Where(file => file.StartsWith(fileName.ToString()));
-            name = $"{fileName}_{duplicates.Count()}{parts[^1]}";
             return name;
         }
         #endregion
