@@ -13,7 +13,7 @@ namespace AndreasReitberger.Shared.Core.Database.Utilities
         private nint m_accessToken;
 
 
-        [System.Runtime.InteropServices.LibraryImport("advapi32.dll", SetLastError = true, StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf8)]
+        [System.Runtime.InteropServices.LibraryImport("advapi32.dll", EntryPoint = "LogonUserW", SetLastError = true, StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
         [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
         private static partial bool LogonUser(string lpszUsername, string lpszDomain, string lpszPassword, int dwLogonType, int dwLogonProvider, ref nint phToken);
 
@@ -38,14 +38,10 @@ namespace AndreasReitberger.Shared.Core.Database.Utilities
         
         public void Login(string username, string domain, string password)
         {
-            Identity?.Dispose();
-            Identity = null;
+            // Releases the previous login
+            Logout();
             try
             {
-                m_accessToken = new nint(0);
-                Logout();
-
-                m_accessToken = nint.Zero;
                 bool logonSuccessfull = LogonUser(
                    username,
                    domain,
