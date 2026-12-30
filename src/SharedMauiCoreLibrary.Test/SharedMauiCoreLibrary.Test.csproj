@@ -29,6 +29,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Resources\test.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SharedMauiCoreLibrary.Database.SQLite\SharedMauiCoreLibrary.Database.SQLite.csproj" />
     <ProjectReference Include="..\SharedMauiCoreLibrary.Database.SQL\SharedMauiCoreLibrary.Database.SQL.csproj" />
     <ProjectReference Include="..\SharedMauiCoreLibrary.Licensing\SharedMauiCoreLibrary.Licensing.csproj" />
