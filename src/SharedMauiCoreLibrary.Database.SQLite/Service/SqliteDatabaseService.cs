@@ -174,8 +174,7 @@ namespace AndreasReitberger.Shared.Core.Database.Service
                 if (Database is null) return false;
                 if (Database.TableMappings.FirstOrDefault(m => m.MappedType == typeof(T)) is TableMapping mapping)
                 {
-                    int result = await Database.DropTableAsync(mapping).ConfigureAwait(false);
-                    return result > 0;
+                    return await TryDropTableAsync(mapping).ConfigureAwait(false);
                 }
             }
             catch (Exception) { }
@@ -187,8 +186,9 @@ namespace AndreasReitberger.Shared.Core.Database.Service
             try
             {
                 if (Database is null) return false;
-                int result = await Database.DropTableAsync(mapping);
-                return result > 0;
+                // Returns 0 for a dropped table, a failure throws
+                await Database.DropTableAsync(mapping).ConfigureAwait(false);
+                return true;
             }
             catch (Exception) { }
             return false;
@@ -234,45 +234,66 @@ namespace AndreasReitberger.Shared.Core.Database.Service
             return ids;
         }
 
+        /// <summary>
+        /// Writes a copy of the connected database. The copy of an encrypted database has the same passphrase.
+        /// An existing backup is replaced once the new one is complete.
+        /// </summary>
+        /// <param name="targetFolder">The existing folder for the backup</param>
+        /// <param name="databaseName">
+        /// The file name of the backup. With <c>main</c> (the schema name, which was needed before), <paramref name="targetFolder"/>
+        /// is the path of the backup file.
+        /// </param>
         public async Task BackupDatabaseAsync(string targetFolder, string databaseName)
         {
-            if (Database is not null)
-                await Database.BackupAsync(targetFolder, databaseName).ConfigureAwait(false);
+            if (Database is null) return;
+            string target = databaseName == "main" ? targetFolder : Path.Combine(targetFolder, databaseName);
+            if (Path.GetFullPath(target) == Path.GetFullPath(DatabasePath))
+                throw new ArgumentException("The backup can't replace the connected database.", nameof(databaseName));
+            string temp = $"{target}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                // The backup API of SQLite crashes for encrypted databases, because the target has no key
+                await Database.ExecuteAsync("VACUUM INTO ?", temp).ConfigureAwait(false);
+                File.Move(temp, target, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temp);
+            }
         }
         #endregion
 
         #region Rekey
+        /// <summary>
+        /// Changes the passphrase of the connected, encrypted database and updates <see cref="Passphrase"/>.
+        /// </summary>
         public void RekeyDatabase(string newPassword)
         {
-            // Bases on: https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/encryption?tabs=netcore-cli
-            if (Database is not null)
+            if (Database is null) return;
+            string query = GetRekeyQuery(newPassword);
+            SQLiteConnectionWithLock connection = Database.GetConnection();
+            using (connection.Lock())
             {
-                SQLiteConnectionWithLock con = Database.GetConnection();
-                SQLiteCommand command = con
-                    .CreateCommand(
-                        "SELECT quote($newPassword);",
-                        new Dictionary<string, object>() { { "$newPassword", newPassword } }
-                        );
-                string quotedNewPassword = command.ExecuteScalar<string>();
-                command = con
-                    .CreateCommand(
-                        $"PRAGMA rekey = {quotedNewPassword}"
-                        );
-                command.ExecuteNonQuery();
+                connection.ExecuteScalar<string>(query);
             }
+            Passphrase = newPassword;
         }
 
+        /// <inheritdoc cref="RekeyDatabase(string)"/>
         public async Task RekeyDatabaseAsync(string newPassword)
         {
-            // Bases on: https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/encryption?tabs=netcore-cli
-            if (Database is not null)
-            {
-                string quotedNewPassword = await Database
-                    .ExecuteScalarAsync<string>(
-                        $"SELECT quote('{newPassword}');"
-                        );
-                await Database.ExecuteAsync($"PRAGMA rekey = {quotedNewPassword}");
-            }
+            if (Database is null) return;
+            await Database.ExecuteScalarAsync<string>(GetRekeyQuery(newPassword)).ConfigureAwait(false);
+            Passphrase = newPassword;
+        }
+
+        // A PRAGMA doesn't support parameters. It returns a row, so it has to be run with `ExecuteScalar`.
+        string GetRekeyQuery(string newPassword)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(newPassword);
+            if (string.IsNullOrEmpty(Passphrase))
+                throw new InvalidOperationException("Only an encrypted database can be rekeyed.");
+            return $"PRAGMA rekey = '{newPassword.Replace("'", "''")}'";
         }
         #endregion
 
@@ -287,7 +308,7 @@ namespace AndreasReitberger.Shared.Core.Database.Service
         {
             if (disposing)
             {
-                DisconnectAsync().ConfigureAwait(false);
+                DisconnectAsync().GetAwaiter().GetResult();
             }
         }
         #endregion
