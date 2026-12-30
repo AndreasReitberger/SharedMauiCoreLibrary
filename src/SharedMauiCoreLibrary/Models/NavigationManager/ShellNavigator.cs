@@ -80,13 +80,6 @@ namespace AndreasReitberger.Shared.Core.NavigationManager
         }
         #endregion
 
-        #region Dtor
-        ~ShellNavigator()
-        {
-            UnsubscribeNavigated();
-        }
-        #endregion
-
         #region Methods
 
         /// <summary>
@@ -123,18 +116,18 @@ namespace AndreasReitberger.Shared.Core.NavigationManager
         {
             try
             {
-                if (flyoutIsPresented is not null && Shell.Current.FlyoutBehavior == FlyoutBehavior.Flyout)
-                {
-                    Shell.Current.FlyoutIsPresented = flyoutIsPresented is true;
-                }
-                if (delay != -1)
-                {
-                    await Task.Delay(delay);
-                }
                 async Task<bool> navigationAction()
                 {
                     try
                     {
+                        if (flyoutIsPresented is not null && Shell.Current.FlyoutBehavior == FlyoutBehavior.Flyout)
+                        {
+                            Shell.Current.FlyoutIsPresented = flyoutIsPresented is true;
+                        }
+                        if (delay != -1)
+                        {
+                            await Task.Delay(delay);
+                        }
                         PreviousRoute = GetCurrentRoute();
                         if (parameters == null)
                             await Shell.Current.GoToAsync(state: target, animate: animate);
@@ -439,17 +432,25 @@ namespace AndreasReitberger.Shared.Core.NavigationManager
             }
         }
 
+        // `Shell.Current` can be another one by the time of the unsubscription. Weak, so a replaced shell can be collected.
+        WeakReference<Shell>? _subscribedShell;
+
         public void SubscribeNavigated()
         {
-            if (Shell.Current is not null)
+            if (Shell.Current is Shell shell)
             {
                 UnsubscribeNavigated();
-                Shell.Current.Navigated += OnNavigated;
+                shell.Navigated += OnNavigated;
+                _subscribedShell = new(shell);
             }
         }
         public void UnsubscribeNavigated()
         {
-            Shell.Current?.Navigated -= OnNavigated;
+            if (_subscribedShell?.TryGetTarget(out Shell? shell) is true)
+            {
+                shell.Navigated -= OnNavigated;
+            }
+            _subscribedShell = null;
         }
 
         private void OnNavigated(object? sender, ShellNavigatedEventArgs e)
