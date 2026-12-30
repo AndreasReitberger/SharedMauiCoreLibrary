@@ -30,7 +30,7 @@ namespace AndreasReitberger.Shared.Core.Utilities
 
         public static void Stop(IDispatcher dispatcher, ref Stopwatch stopwatch, string methodName, IEventManager? eventManager = null, bool log = false)
         {
-            stopwatch?.Start();
+            stopwatch?.Stop();
             string msg = $"Performance: Done => {methodName}: {DateTime.Now} (Duration: {stopwatch?.Elapsed})";
             dispatcher?.Dispatch(() =>
             {
@@ -41,7 +41,7 @@ namespace AndreasReitberger.Shared.Core.Utilities
 
         public static async Task StopAsync(IDispatcher dispatcher, Stopwatch stopwatch, string methodName, IEventManager? eventManager = null, bool log = false)
         {
-            stopwatch?.Start();
+            stopwatch?.Stop();
             string msg = $"Performance: Done => {methodName}: {DateTime.Now} (Duration: {stopwatch?.Elapsed})";
             await dispatcher.DispatchAsync(() =>
             {

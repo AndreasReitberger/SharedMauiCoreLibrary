@@ -9,7 +9,7 @@ namespace AndreasReitberger.Shared.Core.Utilities
             {PhysicalUnit.g, 1 },
             {PhysicalUnit.kg, 1000 },
             {PhysicalUnit.T, 1000000 },
-            {PhysicalUnit.cl, 0.1f },
+            {PhysicalUnit.cl, 10 },
             {PhysicalUnit.ml, 1 },
             {PhysicalUnit.l, 1000 },
         };
