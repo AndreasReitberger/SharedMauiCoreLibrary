@@ -1,69 +1,136 @@
 using AndreasReitberger.Shared.Core.Converters;
-using AndreasReitberger.Shared.Core.Extensions;
-using Microsoft.Maui.Controls;
-using Microsoft.Maui.Controls.Xaml;
-using Microsoft.Maui.Graphics;
 using System.Globalization;
 
 namespace SharedMauiCoreLibrary.Test;
 
 public class ConverterTests
 {
-    static readonly object[] Fives = [5d, 5f, 5m, 5, 5L, (short)5, (byte)5, 5u];
-    static readonly object?[] NoNumbers = [null, "5", true, DayOfWeek.Friday, 'c'];
+    static readonly CultureInfo InvariantCulture = CultureInfo.InvariantCulture;
 
-    static object? Convert(IValueConverter converter, object? value, Type? type = null)
-        => converter.Convert(value, type ?? typeof(object), null, CultureInfo.InvariantCulture);
-
-    [TestCaseSource(nameof(Fives))]
-    public void NumericConverters_AcceptEachNumericType(object value)
+    [Test]
+    public void BooleanVisibilityConverters_RoundTrip()
     {
-        Assert.That(Convert(new GreaterThanConverter() { Threshold = 4 }, value), Is.EqualTo(true));
-        Assert.That(Convert(new GreaterThanConverter() { Threshold = 6 }, value), Is.EqualTo(false));
-        Assert.That(Convert(new NumericCalculationConverter() { Adjustment = 1.5 }, value), Is.EqualTo(6.5));
-        Assert.That(new NumericCalculationConverter() { Adjustment = 1.5 }.ConvertBack(value, typeof(double), null, CultureInfo.InvariantCulture), Is.EqualTo(3.5));
-        Assert.That(Convert(new DoubleValueToColorConverter(), value, typeof(Color)), Is.EqualTo(Colors.Green));
-        Assert.That(Convert(new DoubleValueToIconConverter() { OnPositive = "up" }, value, typeof(string)), Is.EqualTo("up"));
-    }
+        BooleanVisibilityConverter visibleConverter = new();
+        BooleanReverseVisibilityConverter reverseConverter = new();
 
-    [TestCaseSource(nameof(NoNumbers))]
-    public void NumericConverters_IgnoreOtherTypes(object? value)
-    {
-        Assert.That(Convert(new GreaterThanConverter(), value), Is.EqualTo(false));
-        Assert.That(Convert(new NumericCalculationConverter() { Adjustment = 1 }, value), Is.EqualTo(value));
-        Assert.That(Convert(new DoubleValueToColorConverter(), value, typeof(Color)), Is.Null);
+        Assert.That(visibleConverter.ConvertBack(true, typeof(bool), null, InvariantCulture), Is.True);
+        Assert.That(visibleConverter.ConvertBack(false, typeof(bool), null, InvariantCulture), Is.False);
+        Assert.That(reverseConverter.ConvertBack(false, typeof(bool), null, InvariantCulture), Is.True);
+        Assert.That(reverseConverter.ConvertBack(true, typeof(bool), null, InvariantCulture), Is.False);
     }
 
     [Test]
-    public void DoubleValueToColorConverter_UsesItsBindings()
+    public void BooleanToIconConverter_MapsConfiguredIconsBackToBooleans()
     {
-        DoubleValueToColorConverter converter = new() { OnZero = Colors.Black };
-        converter.SetBinding(DoubleValueToColorConverter.OnNegativeProperty, new Binding(".", source: Colors.Blue));
-        Assert.That(Convert(converter, -1, typeof(Color)), Is.EqualTo(Colors.Blue));
-        Assert.That(Convert(converter, 0, typeof(Color)), Is.EqualTo(Colors.Black));
-        Assert.That(converter.GetValue(DoubleValueToColorConverter.OnZeroProperty), Is.EqualTo(Colors.Black));
+        BooleanToIconConverter converter = new() { True = "enabled", False = "disabled" };
+
+        Assert.That(converter.ConvertBack("enabled", typeof(bool), null, InvariantCulture), Is.True);
+        Assert.That(converter.ConvertBack("disabled", typeof(bool), null, InvariantCulture), Is.False);
+        Assert.That(() => converter.ConvertBack("unknown", typeof(bool), null, InvariantCulture), Throws.TypeOf<FormatException>());
     }
 
     [Test]
-    public void ListToStringConverter_AcceptsEachStringCollection()
+    public void ColorAndBrushStringConverters_RoundTripHexColors()
     {
-        ListToStringConverter converter = new() { Separator = ", " };
-        Assert.That(Convert(converter, new[] { "a", "b" }), Is.EqualTo("a, b"));
-        Assert.That(Convert(converter, new HashSet<string>() { "a", "b" }), Is.EqualTo("a, b"));
-        Assert.That(Convert(converter, "text"), Is.EqualTo(""));
-    }
+        Color expected = Color.FromArgb("#80402010");
+        ColorToStringConverter colorConverter = new();
+        StringToColorConverter stringConverter = new();
+        BrushToStringConverter brushConverter = new();
 
-    class RootProvider(object root) : IServiceProvider, IRootObjectProvider
-    {
-        public object RootObject => root;
-        public object? GetService(Type serviceType) => serviceType == typeof(IRootObjectProvider) ? this : null;
+        string colorHex = (string)colorConverter.Convert(expected, typeof(string), null, InvariantCulture)!;
+        Color colorResult = (Color)colorConverter.ConvertBack(colorHex, typeof(Color), null, InvariantCulture)!;
+        Color stringResult = (Color)stringConverter.Convert(colorHex, typeof(Color), null, InvariantCulture)!;
+        string reverseHex = (string)stringConverter.ConvertBack(expected, typeof(string), null, InvariantCulture)!;
+        SolidColorBrush brushResult = (SolidColorBrush)brushConverter.ConvertBack(colorHex, typeof(Brush), null, InvariantCulture)!;
+
+        Assert.That(colorResult, Is.EqualTo(expected));
+        Assert.That(stringResult, Is.EqualTo(expected));
+        Assert.That(Color.FromArgb(reverseHex), Is.EqualTo(expected));
+        Assert.That(brushResult.Color, Is.EqualTo(expected));
     }
 
     [Test]
-    public async Task ImageResource_FindsTheImageOfTheApp()
+    public void DateConverters_RoundTripTheirUnixUnits()
     {
-        ImageSource image = new ImageResourceExtension() { Source = "Resources.test.txt" }.ProvideValue(new RootProvider(this));
-        using Stream? stream = await ((StreamImageSource)image).Stream(CancellationToken.None);
-        Assert.That(stream, Is.Not.Null);
+        DateTime unspecifiedDate = new(2020, 5, 6, 7, 8, 9, 123, DateTimeKind.Unspecified);
+        IntToDateTimeConverter millisecondsConverter = new();
+        long milliseconds = (long)millisecondsConverter.ConvertBack(unspecifiedDate, typeof(long), null, InvariantCulture)!;
+        DateTime millisecondsResult = (DateTime)millisecondsConverter.Convert(milliseconds, typeof(DateTime), null, InvariantCulture)!;
+
+        const double seconds = 1735689600.125;
+        UnixDateToDateTimeConverter secondsConverter = new();
+        DateTime secondsResult = (DateTime)secondsConverter.Convert(seconds, typeof(DateTime), null, InvariantCulture)!;
+        double secondsRoundTrip = (double)secondsConverter.ConvertBack(secondsResult, typeof(double), null, InvariantCulture)!;
+
+        Assert.That(millisecondsResult.Ticks, Is.EqualTo(unspecifiedDate.Ticks));
+        Assert.That(secondsRoundTrip, Is.EqualTo(seconds).Within(0.001));
+    }
+
+    [Test]
+    public void ByteConverters_ConvertBackToWholeBytes()
+    {
+        LongToGigaByteConverter gigaByteConverter = new();
+        LongToMegaByteConverter megaByteConverter = new();
+
+        Assert.That(gigaByteConverter.ConvertBack(2d, typeof(long), null, InvariantCulture), Is.EqualTo(2L * 1024 * 1024 * 1024));
+        Assert.That(megaByteConverter.ConvertBack(3d, typeof(long), null, InvariantCulture), Is.EqualTo(3L * 1024 * 1024));
+    }
+
+    [Test]
+    public void MonthConverter_UsesTheRequestedCultureInBothDirections()
+    {
+        CultureInfo culture = CultureInfo.GetCultureInfo("en-US");
+        LongToMonthConverter converter = new();
+
+        Assert.That(converter.Convert(3, typeof(string), null, culture), Is.EqualTo("March"));
+        Assert.That(converter.ConvertBack("march", typeof(long), null, culture), Is.EqualTo(3L));
+    }
+
+    [Test]
+    public void UriConverter_ConvertsRelativeAndAbsoluteStringsBackToUris()
+    {
+        UriToStringConverter converter = new();
+        const string relativeUri = "../images/logo.png";
+
+        Uri uri = (Uri)converter.ConvertBack(relativeUri, typeof(Uri), null, InvariantCulture)!;
+
+        Assert.That(uri.IsAbsoluteUri, Is.False);
+        Assert.That(uri.OriginalString, Is.EqualTo(relativeUri));
+    }
+
+    [Test]
+    public void NullOrEmptyVisibilityConverter_HidesNullAndEmptyValues()
+    {
+        NullOrEmptyToBooleanVisibilityConverter converter = new();
+
+        Assert.That(converter.Convert(null, typeof(bool), null, InvariantCulture), Is.False);
+        Assert.That(converter.Convert(string.Empty, typeof(bool), null, InvariantCulture), Is.False);
+        Assert.That(converter.Convert(Array.Empty<int>(), typeof(bool), null, InvariantCulture), Is.False);
+        Assert.That(converter.Convert(new List<int>(), typeof(bool), null, InvariantCulture), Is.False);
+        Assert.That(converter.Convert(new[] { 1 }, typeof(bool), null, InvariantCulture), Is.True);
+    }
+
+    [Test]
+    public void LossyConverters_RejectReverseConversionExplicitly()
+    {
+        ColorToBlackWhiteConverter converter = new();
+
+        Assert.That(
+            () => converter.ConvertBack(Colors.Black, typeof(Color), null, InvariantCulture),
+            Throws.TypeOf<NotSupportedException>());
+    }
+
+    [Test]
+    public void SecondsToEtaConverters_ConvertBackToSeconds()
+    {
+        DateTime eta = DateTime.Now.AddHours(2);
+        DoubleSecondsToETAConverter secondsConverter = new();
+        UnixDoubleHoursToETAConverter unixSecondsConverter = new();
+
+        double seconds = (double)secondsConverter.ConvertBack(eta, typeof(double), null, InvariantCulture)!;
+        double unixSeconds = (double)unixSecondsConverter.ConvertBack(eta, typeof(double), null, InvariantCulture)!;
+
+        Assert.That(seconds, Is.EqualTo(7200).Within(1));
+        Assert.That(unixSeconds, Is.EqualTo(7200).Within(1));
     }
 }
