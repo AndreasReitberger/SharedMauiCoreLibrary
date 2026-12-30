@@ -30,38 +30,56 @@ namespace AndreasReitberger.Shared.Core.Licensing.Utilities
         #endregion
 
         #region Methods
+        /// <summary>
+        /// Checks the license server for a newer version. Raises <c>UpdateAvailable</c>, <c>NoUpdateAvailable</c> or,
+        /// if the version couldn't be determined, <c>Error</c>.
+        /// </summary>
+        /// <returns>True if a newer version is available</returns>
         public override async Task<bool> CheckForUpdateAsync(string productCode, string? domain = null)
         {
-            domain ??= string.Empty;
-            bool updateAvailable = false;
-            if (LicenseManager is null)
+            if (LicenseManager is null || !IsPlatformSupported)
             {
                 OnClientIncompatibleWithNewVersion();
-                return updateAvailable;
+                return false;
             }
-            else if (IsCheckingForUpdates)
-            {
-                return updateAvailable;
-            }
+            if (IsCheckingForUpdates) return false;
             IsCheckingForUpdates = true;
-            if (DeviceInfo.Platform == DevicePlatform.WinUI || DeviceInfo.Platform == DevicePlatform.MacCatalyst)
+            try
             {
-                IApplicationVersionResult? res = await LicenseManager
+                IApplicationVersionResult? result = await LicenseManager
                     .GetLatestApplicationVersionAsync(productCode: productCode, target: Enums.LicenseServerTarget.WooCommerce, null, null)
                     .ConfigureAwait(false);
-                OnUpdateAvailable(new()
+                if (result?.Success is not true || !Version.TryParse(result.Version, out Version? latestVersion))
                 {
-                    LatestVersion = new(res?.Version ?? "0.0.0"),
-                });
+                    OnError();
+                    return false;
+                }
+                if (Normalize(latestVersion) > Normalize(CurrentVersion))
+                {
+                    OnUpdateAvailable(new() { LatestVersion = latestVersion });
+                    return true;
+                }
+                OnNoUpdateAvailable();
+                return false;
             }
-            else
+            catch (Exception)
             {
-                OnClientIncompatibleWithNewVersion();
-                return updateAvailable;
+                OnError();
+                return false;
             }
-            IsCheckingForUpdates = false;
-            return updateAvailable;
+            finally
+            {
+                IsCheckingForUpdates = false;
+            }
         }
+
+        // The stores update the app on the other platforms
+        protected virtual bool IsPlatformSupported => DeviceInfo.Platform == DevicePlatform.WinUI || DeviceInfo.Platform == DevicePlatform.MacCatalyst;
+
+        protected virtual Version CurrentVersion => AppInfo.Version;
+
+        // Missing parts are -1, so `1.2` would be lower than `1.2.0`
+        static Version Normalize(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0), Math.Max(version.Revision, 0));
         #endregion
     }
 }
