@@ -51,299 +51,28 @@ namespace AndreasReitberger.Shared.Core.Licensing
         public void Initialize(Uri licenseServer = null, int? port = null)
         {
             if (licenseServer != null) LicenseServer = licenseServer;
-            RestClientOptions options;
+            if (port != null) Port = port;
             HttpClient = new();
-            if (port != null)
+            RestClientOptions options = new()
             {
-                Port = port;
-                options = new()
-                {
-                    Timeout = TimeSpan.FromMilliseconds(Timeout),
-                    BaseUrl = new Uri($"{LicenseServer}:{Port}"),
-                    Expect100Continue = true,
-                };
-                RestClient = new RestClient(httpClient: HttpClient, options: options);
-            }
-            else
-            {
-                options = new()
-                {
-                    Timeout = TimeSpan.FromMilliseconds(Timeout),
-                    BaseUrl = LicenseServer,
-                    Expect100Continue = true,
-                };
-                RestClient = new RestClient(httpClient: HttpClient, options: options);
-            }
+                Timeout = TimeSpan.FromMilliseconds(Timeout),
+                BaseUrl = LicenseServer is not null && Port is int serverPort ? new UriBuilder(LicenseServer) { Port = serverPort }.Uri : LicenseServer,
+                Expect100Continue = true,
+            };
+            RestClient = new RestClient(httpClient: HttpClient, options: options);
         }
 
-        public async Task<ILicenseQueryResult> ActivateLicenseAsync(ILicenseInfo license, LicenseServerTarget target, Func<string> OnSuccess = null, Func<string> OnError = null)
-        {
-            if (RestClient == null) Initialize();
-            LicenseQueryResult result = new() { Success = false, TimeStamp = DateTimeOffset.Now };
-            if (license == null) return result;
-            if (license?.Options?.VerifyLicenseFormat == true && !string.IsNullOrEmpty(license?.Options?.LicenseCheckPattern))
-            {
-                bool licenseFormatValid = VerifyLicenseFormat(license, license?.Options.LicenseCheckPattern);
-                result.Message = "License format is invalid";
-                return result;
-            }
-            switch (target)
-            {
-                case LicenseServerTarget.WooCommerce:
-                    WooActivationResponse[] wooResult = await QueryWooCommerceAsync(WooSoftwareLicenseAction.Activate, license).ConfigureAwait(false);
-                    if (wooResult?.All(result => result.Status == "success" && (result.ErrorCode == "s100" || result.ErrorCode == "s101")) == true)
-                    {
-                        result = new()
-                        {
-                            Success = true,
-                            Valid = true,
-                            Message = string.Join("|", wooResult?.Select(result => result.ErrorMessage)),
-                            TimeStamp = DateTimeOffset.Now,
-                        };
-                    }
-                    else
-                    {
-                        result = new()
-                        {
-                            Success = false,
-                            Valid = false,
-                            Message = string.Join("|", wooResult?.Select(result => result.ErrorMessage)),
-                            TimeStamp = DateTimeOffset.Now,
-                        };
-                    }
-                    break;
-                case LicenseServerTarget.Envato:
-                    throw new NotSupportedException($"The {target} doesn't support this function!");
-                case LicenseServerTarget.Custom:
-                default:
-                    throw new NotImplementedException($"The features for {target} aren' implemented yet!");
-                    //break;
-            }
-            if (result.Success) OnSuccess?.Invoke();
-            else OnError?.Invoke();
+        public Task<ILicenseQueryResult> ActivateLicenseAsync(ILicenseInfo license, LicenseServerTarget target, Func<string> OnSuccess = null, Func<string> OnError = null)
+            => QueryLicenseAsync(license, target, WooSoftwareLicenseAction.Activate, ["s100", "s101"], validOnSuccess: true, OnSuccess, OnError);
 
-            // Update the license
-            license.IsValid = result.Valid;
-            license.IsActive = result.Valid;
+        public Task<ILicenseQueryResult> CheckLicenseAsync(ILicenseInfo license, LicenseServerTarget target, Func<string> OnSuccess = null, Func<string> OnError = null)
+            => QueryLicenseAsync(license, target, WooSoftwareLicenseAction.StatusCheck, ["s205", "s215"], validOnSuccess: true, OnSuccess, OnError);
 
-            OnLicenseChanged(new LicenseChangedEventArgs()
-            {
-                Message = result.Message,
-                CheckDate = result.TimeStamp,
-                Valid = result.Valid,
-                LicenseKey = license.License,
-            });
-            return result;
-        }
+        public Task<ILicenseQueryResult> DeactivateLicenseAsync(ILicenseInfo license, LicenseServerTarget target, Func<string> OnSuccess = null, Func<string> OnError = null)
+            => QueryLicenseAsync(license, target, WooSoftwareLicenseAction.Deactivate, ["s201"], validOnSuccess: false, OnSuccess, OnError);
 
-        public async Task<ILicenseQueryResult> CheckLicenseAsync(ILicenseInfo license, LicenseServerTarget target, Func<string> OnSuccess = null, Func<string> OnError = null)
-        {
-            if (RestClient == null) Initialize();
-            LicenseQueryResult result = new() { Success = false, Valid = false, TimeStamp = DateTimeOffset.Now };
-            if (license == null) return result;
-            if (license?.Options?.VerifyLicenseFormat == true && !string.IsNullOrEmpty(license?.Options?.LicenseCheckPattern))
-            {
-                bool licenseFormatValid = VerifyLicenseFormat(license, license?.Options.LicenseCheckPattern);
-                result.Message = "License format is invalid";
-                return result;
-            }
-            switch (target)
-            {
-                case LicenseServerTarget.WooCommerce:
-                    WooActivationResponse[] wooResult = await QueryWooCommerceAsync(WooSoftwareLicenseAction.StatusCheck, license).ConfigureAwait(false);
-                    if (wooResult?.All(result => result.Status == "success" && (result.ErrorCode == "s205" || result.ErrorCode == "s215")) == true)
-                    {
-                        result = new()
-                        {
-                            Success = true,
-                            Valid = true,
-                            Message = string.Join("|", wooResult?.Select(result => result.ErrorMessage)),
-                            TimeStamp = DateTimeOffset.Now,
-                        };
-                    }
-                    else
-                    {
-                        result = new()
-                        {
-                            Success = false,
-                            Valid = false,
-                            Message = string.Join("|", wooResult?.Select(result => result.ErrorMessage)),
-                            TimeStamp = DateTimeOffset.Now,
-                        };
-                    }
-                    break;
-                case LicenseServerTarget.Envato:
-                    EnvatoVerifyPurchaseCodeRespone envatoResult = await QueryEnvatoAsync(license).ConfigureAwait(false);
-                    if (envatoResult?.Item?.Id == license?.ProductCode)
-                    {
-                        result = new()
-                        {
-                            Success = true,
-                            Valid = true,
-                            Message = "",
-                            TimeStamp = DateTimeOffset.Now,
-                        };
-                    }
-                    else
-                    {
-                        result = new()
-                        {
-                            Success = false,
-                            Valid = false,
-                            Message = envatoResult == null ? "Result was null" : $"The ItemId's don't match! Got: {envatoResult?.Item?.Id} Expected: {license?.ProductCode}",
-                            TimeStamp = DateTimeOffset.Now,
-                        };
-                    }
-                    break;
-                case LicenseServerTarget.Custom:
-                default:
-                    throw new NotImplementedException($"The features for {target} aren' implemented yet!");
-                    //break;
-            }
-            if (result.Success) OnSuccess?.Invoke();
-            else OnError?.Invoke();
-
-            // Update the license
-            license.IsValid = result.Valid;
-            license.IsActive = result.Valid;
-
-            OnLicenseChanged(new LicenseChangedEventArgs()
-            {
-                Message = result.Message,
-                CheckDate = result.TimeStamp,
-                Valid = result.Valid,
-                LicenseKey = license.License,
-            });
-            return result;
-        }
-
-        public async Task<ILicenseQueryResult> DeactivateLicenseAsync(ILicenseInfo license, LicenseServerTarget target, Func<string> OnSuccess = null, Func<string> OnError = null)
-        {
-            if (RestClient == null) Initialize();
-            LicenseQueryResult result = new() { Success = false, Valid = false, TimeStamp = DateTimeOffset.Now };
-            if (license == null) return result;
-            if (license?.Options?.VerifyLicenseFormat == true && !string.IsNullOrEmpty(license?.Options?.LicenseCheckPattern))
-            {
-                bool licenseFormatValid = VerifyLicenseFormat(license, license?.Options.LicenseCheckPattern);
-                result.Message = "License format is invalid";
-                return result;
-            }
-            switch (target)
-            {
-                case LicenseServerTarget.WooCommerce:
-                    WooActivationResponse[] wooResult = await QueryWooCommerceAsync(WooSoftwareLicenseAction.Deactivate, license).ConfigureAwait(false);
-                    if (wooResult?.All(result => result.Status == "success" && (result.ErrorCode == "s201")) == true)
-                    {
-                        result = new()
-                        {
-                            Success = true,
-                            Valid = false,
-                            Message = string.Join("|", wooResult?.Select(result => result.ErrorMessage)),
-                            TimeStamp = DateTimeOffset.Now,
-                        };
-                    }
-                    else
-                    {
-                        result = new()
-                        {
-                            Success = false,
-                            Valid = false,
-                            Message = string.Join("|", wooResult?.Select(result => result.ErrorMessage)),
-                            TimeStamp = DateTimeOffset.Now,
-                        };
-                    }
-                    break;
-                case LicenseServerTarget.Envato:
-                    throw new NotSupportedException($"The {target} doesn't support this function!");
-                case LicenseServerTarget.Custom:
-                default:
-                    throw new NotImplementedException($"The features for {target} aren' implemented yet!");
-                    //break;
-            }
-            if (result.Success)
-            {
-                OnSuccess?.Invoke();
-                CurrentLicense = null;
-            }
-            else OnError?.Invoke();
-
-            // Update the license
-            license.IsValid = result.Valid;
-            license.IsActive = result.Valid;
-
-            OnLicenseChanged(new LicenseChangedEventArgs()
-            {
-                Message = result.Message,
-                CheckDate = result.TimeStamp,
-                Valid = false,
-                LicenseKey = license.License,
-            });
-            return result;
-        }
-
-        public async Task<ILicenseQueryResult> DeleteLicenseAsync(ILicenseInfo license, LicenseServerTarget target, Func<string> OnSuccess = null, Func<string> OnError = null)
-        {
-            if (RestClient == null) Initialize();
-            LicenseQueryResult result = new() { Success = false, Valid = false, TimeStamp = DateTimeOffset.Now };
-            if (license == null) return result;
-            if (license?.Options?.VerifyLicenseFormat == true && !string.IsNullOrEmpty(license?.Options?.LicenseCheckPattern))
-            {
-                bool licenseFormatValid = VerifyLicenseFormat(license, license?.Options.LicenseCheckPattern);
-                result.Message = "License format is invalid";
-                return result;
-            }
-            switch (target)
-            {
-                case LicenseServerTarget.WooCommerce:
-                    WooActivationResponse[] wooResult = await QueryWooCommerceAsync(WooSoftwareLicenseAction.DeleteKey, license).ConfigureAwait(false);
-                    if (wooResult?.All(result => result.Status == "success" && (result.ErrorCode == "s205")) == true)
-                    {
-                        result = new()
-                        {
-                            Success = true,
-                            Valid = false,
-                            Message = string.Join("|", wooResult?.Select(result => result.ErrorMessage)),
-                            TimeStamp = DateTimeOffset.Now,
-                        };
-                    }
-                    else
-                    {
-                        result = new()
-                        {
-                            Success = false,
-                            Valid = false,
-                            Message = string.Join("|", wooResult?.Select(result => result.ErrorMessage)),
-                            TimeStamp = DateTimeOffset.Now,
-                        };
-                    }
-                    break;
-                case LicenseServerTarget.Envato:
-                    throw new NotSupportedException($"The {target} doesn't support this function!");
-                case LicenseServerTarget.Custom:
-                default:
-                    throw new NotImplementedException($"The features for {target} aren' implemented yet!");
-                    //break;
-            }
-            if (result.Success)
-            {
-                OnSuccess?.Invoke();
-                CurrentLicense = null;
-            }
-            else OnError?.Invoke();
-
-            // Update the license
-            license.IsValid = result.Valid;
-            license.IsActive = result.Valid;
-
-            OnLicenseChanged(new LicenseChangedEventArgs()
-            {
-                Message = result.Message,
-                CheckDate = result.TimeStamp,
-                Valid = false,
-                LicenseKey = license.License,
-            });
-            return result;
-        }
+        public Task<ILicenseQueryResult> DeleteLicenseAsync(ILicenseInfo license, LicenseServerTarget target, Func<string> OnSuccess = null, Func<string> OnError = null)
+            => QueryLicenseAsync(license, target, WooSoftwareLicenseAction.DeleteKey, ["s205"], validOnSuccess: false, OnSuccess, OnError);
 
         public async Task<IApplicationVersionResult> GetLatestApplicationVersionAsync(ILicenseInfo license, LicenseServerTarget target, Func<string> OnSuccess = null, Func<string> OnError = null)
         {
@@ -354,7 +83,7 @@ namespace AndreasReitberger.Shared.Core.Licensing
             {
                 case LicenseServerTarget.WooCommerce:
                     WooCodeVersionResponse[] wooResult = await QueryLatestApplicationVersionFromWooCommerceAsync(WooSoftwareLicenseAction.CodeVersion, license).ConfigureAwait(false);
-                    if (wooResult?.All(result => result.Status == "success" && (result.ErrorCode == "s403")) == true)
+                    if (wooResult?.Length > 0 && wooResult.All(result => result.Status == "success" && result.ErrorCode == "s403" && result.VersionMessage is not null))
                     {
                         WooCodeVersionResponse res = wooResult.First();
                         result = new()
@@ -396,7 +125,7 @@ namespace AndreasReitberger.Shared.Core.Licensing
             {
                 case LicenseServerTarget.WooCommerce:
                     WooCodeVersionResponse[] wooResult = await QueryLatestApplicationVersionFromWooCommerceAsync(WooSoftwareLicenseAction.CodeVersion, productCode).ConfigureAwait(false);
-                    if (wooResult?.All(result => result.Status == "success" && (result.ErrorCode == "s403")) == true)
+                    if (wooResult?.Length > 0 && wooResult.All(result => result.Status == "success" && result.ErrorCode == "s403" && result.VersionMessage is not null))
                     {
                         WooCodeVersionResponse res = wooResult.First();
                         result = new()
@@ -438,6 +167,85 @@ namespace AndreasReitberger.Shared.Core.Licensing
         }
 
         #region Private
+        async Task<ILicenseQueryResult> QueryLicenseAsync(
+            ILicenseInfo license,
+            LicenseServerTarget target,
+            string action,
+            string[] successCodes,
+            bool validOnSuccess,
+            Func<string> onSuccess,
+            Func<string> onError
+            )
+        {
+            if (RestClient == null) Initialize();
+            LicenseQueryResult result = new() { TimeStamp = DateTimeOffset.Now };
+            if (license == null) return result;
+            if (license.Options?.VerifyLicenseFormat == true &&
+                !string.IsNullOrEmpty(license.Options.LicenseCheckPattern) &&
+                !VerifyLicenseFormat(license, license.Options.LicenseCheckPattern))
+            {
+                result.Message = "License format is invalid";
+                return result;
+            }
+            switch (target)
+            {
+                case LicenseServerTarget.WooCommerce:
+                    WooActivationResponse[] wooResult = await QueryWooCommerceAsync(action, license).ConfigureAwait(false);
+                    result.ServerResponded = wooResult?.Length > 0;
+                    if (result.ServerResponded)
+                    {
+                        result.Success = wooResult.All(response => response.Status == "success" && successCodes.Contains(response.ErrorCode));
+                        result.Message = string.Join("|", wooResult.Select(response => response.ErrorMessage));
+                    }
+                    break;
+                case LicenseServerTarget.Envato when action == WooSoftwareLicenseAction.StatusCheck:
+                    EnvatoVerifyPurchaseCodeRespone envatoResult = await QueryEnvatoAsync(license).ConfigureAwait(false);
+                    result.ServerResponded = envatoResult is not null;
+                    if (result.ServerResponded)
+                    {
+                        string itemId = envatoResult.Item?.Id;
+                        result.Success = !string.IsNullOrEmpty(itemId) && itemId == license.ProductCode;
+                        if (!result.Success)
+                            result.Message = $"The ItemId's don't match! Got: {itemId} Expected: {license.ProductCode}";
+                    }
+                    break;
+                case LicenseServerTarget.Envato:
+                    throw new NotSupportedException($"The {target} doesn't support this function!");
+                case LicenseServerTarget.Custom:
+                default:
+                    throw new NotImplementedException($"The features for {target} aren't implemented yet!");
+            }
+            result.TimeStamp = DateTimeOffset.Now;
+            if (!result.ServerResponded)
+            {
+                // The license may still be valid, so keep its last known state
+                result.Valid = license.IsValid;
+                result.Message = "The license server didn't respond";
+                onError?.Invoke();
+                return result;
+            }
+            result.Valid = result.Success && validOnSuccess;
+            if (result.Success)
+            {
+                onSuccess?.Invoke();
+                if (!validOnSuccess) CurrentLicense = null;
+            }
+            else onError?.Invoke();
+
+            // Update the license
+            license.IsValid = result.Valid;
+            license.IsActive = result.Valid;
+
+            OnLicenseChanged(new LicenseChangedEventArgs()
+            {
+                Message = result.Message,
+                CheckDate = result.TimeStamp,
+                Valid = result.Valid,
+                LicenseKey = license.License,
+            });
+            return result;
+        }
+
         async Task<string> RestApiCallAsync(
         string command,
         Method method = Method.Get,

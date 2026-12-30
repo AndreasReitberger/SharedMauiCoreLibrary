@@ -14,6 +14,9 @@ namespace AndreasReitberger.Shared.Core.Licensing
         public partial bool Valid { get; set; } = false;
 
         [ObservableProperty]
+        public partial bool ServerResponded { get; set; } = false;
+
+        [ObservableProperty]
         public partial DateTimeOffset TimeStamp { get; set; }
 
         [ObservableProperty]
