@@ -9,7 +9,7 @@ namespace AndreasReitberger.Shared.Core.Converters
         public string OnNegative { get; set; } = string.Empty;
         public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            if (value is not double doubleValue || targetType != typeof(string)) return null;
+            if (!NumericValue.TryGetDouble(value, out double doubleValue) || targetType != typeof(string)) return null;
             return doubleValue switch
             {
                 > 0 => OnPositive,

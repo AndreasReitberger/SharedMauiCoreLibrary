@@ -7,7 +7,7 @@ namespace AndreasReitberger.Shared.Core.Converters
         public string Separator { get; set; } = Environment.NewLine;
         public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            if (value is List<string> list)
+            if (value is IEnumerable<string> list)
             {
                 return string.Join(Separator, list);
             }

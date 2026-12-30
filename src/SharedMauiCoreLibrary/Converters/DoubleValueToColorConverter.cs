@@ -16,12 +16,27 @@ namespace AndreasReitberger.Shared.Core.Converters
 
         #endregion
 
-        public Color OnZero { get; set; } = Colors.Gray;
-        public Color OnPositive { get; set; } = Colors.Green;
-        public Color OnNegative { get; set; } = Colors.Red;
+        public Color OnZero
+        {
+            get => (Color)GetValue(OnZeroProperty);
+            set => SetValue(OnZeroProperty, value);
+        }
+
+        public Color OnPositive
+        {
+            get => (Color)GetValue(OnPositiveProperty);
+            set => SetValue(OnPositiveProperty, value);
+        }
+
+        public Color OnNegative
+        {
+            get => (Color)GetValue(OnNegativeProperty);
+            set => SetValue(OnNegativeProperty, value);
+        }
+
         public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            if (value is not double doubleValue || targetType != typeof(Color)) return null;
+            if (!NumericValue.TryGetDouble(value, out double doubleValue) || targetType != typeof(Color)) return null;
             return doubleValue switch
             {
                 > 0 => OnPositive,
