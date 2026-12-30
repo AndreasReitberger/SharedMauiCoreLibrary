@@ -1,5 +1,4 @@
 ﻿using CoreGraphics;
-using System.Drawing;
 using System.Runtime.Versioning;
 using UIKit;
 
@@ -12,32 +11,22 @@ namespace AndreasReitberger.Shared.Core.Services
         [SupportedOSPlatform(SPlatforms.MACCatalystVersion)]
         public static partial byte[] ResizeImage(byte[] imageData, float width, float height)
         {
-            UIImage? originalImage = ImageFromByteArray(imageData);
-            if (originalImage is null) return [];
+            if (imageData is null || imageData.Length == 0) return [];
+            ImageTargetSize.Validate(width, height);
 
-            UIImageOrientation orientation = originalImage.Orientation;
-            float ratio = (float)(originalImage.Size.Width / originalImage.Size.Height);
+            using UIImage? originalImage = ImageFromByteArray(imageData);
+            if (originalImage is null || originalImage.Size.Width <= 0 || originalImage.Size.Height <= 0) return [];
 
-            if (height <= -1)
-                height = width / ratio;
-            else if (width <= -1)
-                width = height * ratio;
-            //create a 24bit RGB image
-            using CGBitmapContext context = new(IntPtr.Zero,
-                                                 (int)width, (int)height, 8,
-                                                 4 * (int)width, CGColorSpace.CreateDeviceRGB(),
-                                                 CGImageAlphaInfo.PremultipliedFirst);
-            RectangleF imageRect = new(0, 0, width, height);
-
-            // draw the image
-            context.DrawImage(imageRect, originalImage.CGImage);
-            if (context?.ToImage() is CGImage gimage)
-            {
-                UIImage? resizedImage = UIImage.FromImage(gimage, 0, orientation);
-                // save the image as a jpeg
-                return resizedImage?.AsJPEG()?.ToArray() ?? [];
-            }
-            return [];
+            // `Size` and `Draw` respect the orientation of the image, so the result is always upright
+            (int targetWidth, int targetHeight) = ImageTargetSize.Get((float)originalImage.Size.Width, (float)originalImage.Size.Height, width, height);
+            CGRect targetRect = new(0, 0, targetWidth, targetHeight);
+            // One pixel per point, independent of the screen
+            using UIGraphicsImageRendererFormat format = new() { Scale = 1 };
+            using UIGraphicsImageRenderer renderer = new(targetRect.Size, format);
+            using UIImage resizedImage = renderer.CreateImage(_ => originalImage.Draw(targetRect));
+            // save the image as a jpeg
+            using Foundation.NSData? jpeg = resizedImage.AsJPEG();
+            return jpeg?.ToArray() ?? [];
         }
 
         static UIImage? ImageFromByteArray(byte[] data)

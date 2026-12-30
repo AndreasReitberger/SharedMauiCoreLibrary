@@ -11,12 +11,7 @@ namespace AndreasReitberger.Shared.Core.Services
         {
             if (imageData is null || imageData.Length == 0)
                 return [];
-            if (!IsValidDimension(width))
-                throw new ArgumentOutOfRangeException(nameof(width), "Dimensions must be positive or -1 to preserve aspect ratio.");
-            if (!IsValidDimension(height))
-                throw new ArgumentOutOfRangeException(nameof(height), "Dimensions must be positive or -1 to preserve aspect ratio.");
-            if (width == -1 && height == -1)
-                throw new ArgumentException("At least one target dimension must be specified.");
+            ImageTargetSize.Validate(width, height);
 
             using MemoryStream input = new(imageData, writable: false);
             Microsoft.Maui.Graphics.IImage image;
@@ -35,15 +30,11 @@ namespace AndreasReitberger.Shared.Core.Services
                 return [];
             }
 
-            float aspectRatio = image.Width / image.Height;
-            if (width == -1)
-                width = height * aspectRatio;
-            else if (height == -1)
-                height = width / aspectRatio;
+            (int targetWidth, int targetHeight) = ImageTargetSize.Get(image.Width, image.Height, width, height);
 
             try
             {
-                Microsoft.Maui.Graphics.IImage resizedImage = image.Resize(width, height, ResizeMode.Stretch);
+                Microsoft.Maui.Graphics.IImage resizedImage = image.Resize(targetWidth, targetHeight, ResizeMode.Stretch);
                 try
                 {
                     using MemoryStream output = new();
@@ -61,9 +52,6 @@ namespace AndreasReitberger.Shared.Core.Services
                 DisposeImage(image);
             }
         }
-
-        static bool IsValidDimension(float dimension) =>
-            dimension == -1 || (float.IsFinite(dimension) && dimension > 0);
 
         static void DisposeImage(Microsoft.Maui.Graphics.IImage image)
         {
